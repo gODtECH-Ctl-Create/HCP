@@ -1,0 +1,135 @@
+# System Architecture
+
+## 1. Architectural shape
+
+HCP is a monorepo with independently deployable applications and a shared backend.
+
+- **apps/patient:** patient mobile application.
+- **apps/professionals:** medical professionals web portal.
+- **backend/supabase:** database, migrations, policies, and server-side functions.
+- **backend/api:** server-side API and integration boundary where a dedicated API is justified.
+- **packages:** shared, framework-agnostic contracts and selectively reusable UI.
+
+Pharmacy, laboratory, and hospital portals are future modules, not first-release dependencies.
+
+## 2. Proposed technology
+
+| Concern | Initial choice | Notes |
+| --- | --- | --- |
+| Patient app | Expo + React Native | Mobile-first, separate deployment |
+| Professionals portal | Next.js | Responsive web dashboard |
+| Monorepo | pnpm workspaces + Turborepo | Workspace management and task orchestration |
+| Database | Supabase Postgres | Relational source of truth |
+| Authentication | Supabase Auth | Server-verified identities and claims |
+| Authorization | Postgres Row Level Security + server checks | UI visibility is not access control |
+| Realtime chat | Supabase Realtime or dedicated messaging service | Enforce conversation membership |
+| Video | LiveKit | Tokens minted server-side |
+| Files | Supabase Storage | Private buckets and short-lived signed URLs |
+| Notifications | Push/email provider selected during implementation | Track delivery and retry failures |
+
+These are proposed defaults. Confirm vendor plans, regional availability, data-processing terms, and operating costs before production selection.
+
+## 3. Runtime boundaries
+
+### Patient application
+
+Owns patient-facing screens and local interaction. It must not decide doctor eligibility, matching, appointment acceptance, clinical permissions, or report finalization.
+
+### Professionals portal
+
+Owns doctor-facing workflows. It may access only patient data needed for an assigned or authorized care relationship. Knowing a patient identifier does not grant access.
+
+### Backend
+
+Authoritative for:
+- identity-to-profile mapping;
+- professional verification and scope;
+- availability and capacity;
+- immediate request matching and offer expiry;
+- appointment slot reservation;
+- consultation state transitions;
+- clinical record ownership and finalization;
+- prescription and test-request creation;
+- LiveKit token generation;
+- audit events and notifications.
+
+## 4. Domain modules
+
+1. Identity and profiles.
+2. Professional onboarding and verification.
+3. Availability and scheduling.
+4. Patient intake and safety screening.
+5. Immediate consultation matching.
+6. Appointments.
+7. Consultations and communications.
+8. Clinical encounters and documents.
+9. Prescriptions and test requests.
+10. Notifications.
+11. Audit, consent, and operational controls.
+
+Modules should have explicit ownership of tables and server operations. Avoid a large collection of unrelated frontend-to-database writes.
+
+## 5. Consult Now matching
+
+The patient submits intake and chooses video or chat. The server checks safety-screening results, then finds professionals who are:
+- verified and active;
+- authorized for the requested consultation category;
+- currently accepting immediate requests;
+- within configured working availability;
+- below active consultation/request capacity;
+- not on break, leave, or otherwise blocked.
+
+The backend creates the request and offers it using a defined policy, such as least-loaded eligible doctor or sequential/batched offers. Acceptance is atomic. Only one doctor can win a request. Offer timeout, decline, cancellation, and no-match states are explicit.
+
+Availability is not the same as capacity. A doctor may have published working hours but be occupied or temporarily unavailable.
+
+Matching routes requests. It does not diagnose, make clinical decisions, or replace professional triage.
+
+## 6. Book Appointment
+
+The patient requests future availability. The server returns bookable slots derived from schedules, exceptions, existing appointments, and capacity rules.
+
+Slot reservation must be a database transaction or equivalent atomic operation protected by a uniqueness/exclusion constraint or locking strategy. Client checks alone cannot prevent double booking.
+
+Store timestamps in UTC and retain the relevant timezone identifier for display and daylight-saving handling.
+
+## 7. Separate appointment, consultation, and clinical encounter
+
+- **Appointment:** scheduled booking or reserved time.
+- **Immediate request:** request to be matched now; not a future slot.
+- **Consultation:** communication session between patient and professional.
+- **Clinical encounter:** structured clinical record arising from care.
+- **Clinical documents:** finalized reports, prescriptions, and test requests.
+
+An ended call does not automatically mean the clinical record is complete.
+
+## 8. Video and chat
+
+For video, the backend verifies consultation membership and issues short-lived LiveKit tokens. API secrets remain server-side. Use distinct rooms or scoped identities per consultation.
+
+For chat, each message belongs to a consultation. Realtime subscriptions and database reads must check that the signed-in user is a participant with current access. Define retention and export policies before launch.
+
+Do not record video or audio by default. Any future recording feature requires lawful-basis review, informed consent, access controls, retention policy, and visible recording status.
+
+## 9. Shared packages
+
+- **@hcp/shared-types:** domain types and API response contracts.
+- **@hcp/validation:** shared validation schemas.
+- **@hcp/ui:** reusable components only where design and platform semantics genuinely overlap.
+- **@hcp/utilities:** framework-agnostic helpers.
+
+Do not force all UI into a shared package. Mobile and web should retain native interaction patterns.
+
+## 10. Deployment
+
+Deploy patient app, professional portal, and backend independently. Use separate development, staging, and production environments. Keep environment-specific secrets outside GitHub. Review and deploy database migrations through controlled CI/CD.
+
+## 11. Guardrails
+
+- No privileged database key in client code.
+- No frontend-only authorization.
+- No patient-record access based only on a supplied identifier.
+- No client-side matching or slot authority.
+- No hard-coded brand identity.
+- No future provider portal required by the first release.
+- No real patient data in development fixtures or public demos.
