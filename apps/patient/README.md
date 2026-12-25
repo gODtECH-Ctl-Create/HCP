@@ -1,10 +1,10 @@
-# Patient App
+# Patient Web Application
 
-**Status:** planned application; documentation scaffold only.
+**Status:** first-release direction; implementation scaffold only.
 
 ## Purpose
 
-Patient-facing mobile application. Proposed implementation: Expo with React Native, subject to confirmation during application bootstrap.
+Responsive patient-facing web application, proposed implementation: Next.js with TypeScript. Patients use it through a browser on desktop or mobile. Native Android and iOS applications are a later phase and are not being built now.
 
 ## First-release capabilities
 
@@ -16,6 +16,13 @@ Patient-facing mobile application. Proposed implementation: Expo with React Nati
 - Request/appointment tracking and notifications.
 - Video and consultation-scoped chat.
 - Consultation history, finalized reports, prescriptions, and test requests.
+
+## User experience
+
+- Mobile-first responsive design, accessible through a standard browser.
+- Do not require installation to use the service.
+- Consider Progressive Web App (PWA) installability only if it improves the web experience without delaying core workflows.
+- Keep the experience suitable for later native-app parity, but do not build native screens in this phase.
 
 ## Boundaries
 
