@@ -2,32 +2,33 @@
 
 ## 1. Architectural shape
 
-HCP is a monorepo with independently deployable applications and a shared backend.
+HCP is a monorepo with independently deployable applications and one authoritative backend.
 
 - **apps/patient:** patient mobile application.
 - **apps/professionals:** medical professionals web portal.
-- **backend/supabase:** database, migrations, policies, and server-side functions.
-- **backend/api:** server-side API and integration boundary where a dedicated API is justified.
+- **backend/api:** dedicated TypeScript API shared by both applications.
+- **backend/api/migrations:** versioned PostgreSQL schema migrations.
 - **packages:** shared, framework-agnostic contracts and selectively reusable UI.
 
 Pharmacy, laboratory, and hospital portals are future modules, not first-release dependencies.
 
-## 2. Proposed technology
+## 2. Technology decisions
 
-| Concern | Initial choice | Notes |
+| Concern | Current choice | State |
 | --- | --- | --- |
-| Patient app | Expo + React Native | Mobile-first, separate deployment |
-| Professionals portal | Next.js | Responsive web dashboard |
-| Monorepo | pnpm workspaces + Turborepo | Workspace management and task orchestration |
-| Database | Supabase Postgres | Relational source of truth |
-| Authentication | Supabase Auth | Server-verified identities and claims |
-| Authorization | Postgres Row Level Security + server checks | UI visibility is not access control |
-| Realtime chat | Supabase Realtime or dedicated messaging service | Enforce conversation membership |
-| Video | LiveKit | Tokens minted server-side |
-| Files | Supabase Storage | Private buckets and short-lived signed URLs |
-| Notifications | Push/email provider selected during implementation | Track delivery and retry failures |
+| Patient app | Expo + React Native | Planned |
+| Professionals portal | Next.js | Planned |
+| Monorepo | pnpm workspaces + Turborepo | Scaffolded |
+| API | Fastify 5 + TypeScript | Initial scaffold committed on feature branch |
+| Database | Neon PostgreSQL 18 | Development branch provisioned |
+| Authentication | Provider-neutral identity mapping | Provider not selected or enabled |
+| Authorization | Server-side checks + least-privilege database role | Design and implementation pending |
+| Chat/realtime | To be selected | Not enabled |
+| Video | LiveKit | Not connected |
+| Clinical documents | Private object storage with signed access | Provider and policies pending |
+| Notifications | Provider to be selected | Not connected |
 
-These are proposed defaults. Confirm vendor plans, regional availability, data-processing terms, and operating costs before production selection.
+The database is Neon. Supabase is not the active database or authentication choice for this implementation.
 
 ## 3. Runtime boundaries
 
@@ -37,11 +38,11 @@ Owns patient-facing screens and local interaction. It must not decide doctor eli
 
 ### Professionals portal
 
-Owns doctor-facing workflows. It may access only patient data needed for an assigned or authorized care relationship. Knowing a patient identifier does not grant access.
+Owns doctor-facing workflows. It may access only patient data needed for an assigned or otherwise authorized care relationship. Knowing a patient identifier does not grant access.
 
-### Backend
+### Backend API
 
-Authoritative for:
+The Fastify API is the only application-facing entry point for protected business operations. It is authoritative for:
 - identity-to-profile mapping;
 - professional verification and scope;
 - availability and capacity;
@@ -52,6 +53,8 @@ Authoritative for:
 - prescription and test-request creation;
 - LiveKit token generation;
 - audit events and notifications.
+
+Client applications must never receive a privileged database credential or make authoritative writes directly to Neon.
 
 ## 4. Domain modules
 
@@ -67,7 +70,7 @@ Authoritative for:
 10. Notifications.
 11. Audit, consent, and operational controls.
 
-Modules should have explicit ownership of tables and server operations. Avoid a large collection of unrelated frontend-to-database writes.
+Each module owns its routes, schemas, application services, and repositories. Cross-module work should use explicit service interfaces and database transactions where consistency is required.
 
 ## 5. Consult Now matching
 
@@ -89,9 +92,9 @@ Matching routes requests. It does not diagnose, make clinical decisions, or repl
 
 The patient requests future availability. The server returns bookable slots derived from schedules, exceptions, existing appointments, and capacity rules.
 
-Slot reservation must be a database transaction or equivalent atomic operation protected by a uniqueness/exclusion constraint or locking strategy. Client checks alone cannot prevent double booking.
+Slot reservation must be protected by database constraints and a transaction. The development schema includes PostgreSQL exclusion constraints to prevent overlapping active bookings for both the professional and patient. Client checks alone cannot prevent double booking.
 
-Store timestamps in UTC and retain the relevant timezone identifier for display and daylight-saving handling.
+Store event timestamps in UTC and retain the relevant IANA timezone for display and daylight-saving handling.
 
 ## 7. Separate appointment, consultation, and clinical encounter
 
@@ -107,7 +110,7 @@ An ended call does not automatically mean the clinical record is complete.
 
 For video, the backend verifies consultation membership and issues short-lived LiveKit tokens. API secrets remain server-side. Use distinct rooms or scoped identities per consultation.
 
-For chat, each message belongs to a consultation. Realtime subscriptions and database reads must check that the signed-in user is a participant with current access. Define retention and export policies before launch.
+For chat, each message belongs to a consultation. Realtime subscriptions and database reads must check that the signed-in user is a participant with current access. Select a chat transport only after access-control and retention requirements are validated.
 
 Do not record video or audio by default. Any future recording feature requires lawful-basis review, informed consent, access controls, retention policy, and visible recording status.
 
@@ -122,7 +125,7 @@ Do not force all UI into a shared package. Mobile and web should retain native i
 
 ## 10. Deployment
 
-Deploy patient app, professional portal, and backend independently. Use separate development, staging, and production environments. Keep environment-specific secrets outside GitHub. Review and deploy database migrations through controlled CI/CD.
+Deploy patient app, professionals portal, and backend independently. Use separate development, staging, and production environments. Keep environment-specific secrets outside GitHub. Review and deploy database migrations through controlled CI/CD. The development API must point only to the Neon development branch.
 
 ## 11. Guardrails
 
@@ -130,6 +133,6 @@ Deploy patient app, professional portal, and backend independently. Use separate
 - No frontend-only authorization.
 - No patient-record access based only on a supplied identifier.
 - No client-side matching or slot authority.
-- No hard-coded brand identity.
-- No future provider portal required by the first release.
+- No mock authentication in a live environment.
 - No real patient data in development fixtures or public demos.
+- No future provider portal required by the first release.
