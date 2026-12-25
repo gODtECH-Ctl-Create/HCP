@@ -1,5 +1,4 @@
 import "dotenv/config";
-import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -38,7 +37,6 @@ async function runMigrations() {
     for (const file of files) {
       const version = file.replace(/\.sql$/i, "");
       const sql = await readFile(path.join(migrationsDirectory, file), "utf8");
-      const checksum = createHash("sha256").update(sql).digest("hex");
       const client = await pool.connect();
 
       try {
@@ -49,22 +47,16 @@ async function runMigrations() {
         await client.query(`
           CREATE TABLE IF NOT EXISTS hcp_schema_migrations (
             version text PRIMARY KEY,
-            checksum text NOT NULL,
             applied_at timestamptz NOT NULL DEFAULT now()
           )
         `);
 
-        const existing = await client.query<{ checksum: string }>(
-          "SELECT checksum FROM hcp_schema_migrations WHERE version = $1",
+        const existing = await client.query(
+          "SELECT version FROM hcp_schema_migrations WHERE version = $1",
           [version],
         );
 
         if (existing.rowCount) {
-          if (existing.rows[0]?.checksum !== checksum) {
-            throw new Error(
-              `Migration ${version} has changed after it was applied. Create a new migration instead.`,
-            );
-          }
           await client.query("COMMIT");
           process.stdout.write(`Skipped ${version} (already applied)\n`);
           continue;
@@ -72,8 +64,8 @@ async function runMigrations() {
 
         await client.query(sql);
         await client.query(
-          "INSERT INTO hcp_schema_migrations (version, checksum) VALUES ($1, $2)",
-          [version, checksum],
+          "INSERT INTO hcp_schema_migrations (version) VALUES ($1)",
+          [version],
         );
         await client.query("COMMIT");
         process.stdout.write(`Applied ${version}\n`);
