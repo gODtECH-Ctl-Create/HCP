@@ -13,7 +13,7 @@
 ## Run locally
 
 1. Copy the root `.env.example` to `.env`.
-2. Put a Neon **development-branch** connection string in `DATABASE_URL`. Keep TLS parameters such as `sslmode=require`; never commit the value.
+2. Put the Neon **development branch pooled connection string** in `DATABASE_URL` for normal API traffic. Set `MIGRATION_DATABASE_URL` to the **direct (unpooled) development branch connection string** for schema migrations. Keep TLS parameters such as `sslmode=require`; never commit either value.
 3. Set `CORS_ALLOWED_ORIGINS` to the local professionals web origin.
 4. From the repository root, run `pnpm install`.
 5. Run `pnpm --filter @hcp/api dev`.
@@ -27,7 +27,7 @@ The API listens on port 4000 by default.
 
 ## Database migrations
 
-SQL migrations are stored in `migrations/` and applied in filename order. The runner requires both `MIGRATION_TARGET=development` and `CONFIRM_SCHEMA_MIGRATIONS=yes`. Confirm that `DATABASE_URL` points to the Neon development branch before running:
+SQL migrations are stored in `migrations/` and applied in filename order. The runner requires `MIGRATION_TARGET=development`, `CONFIRM_SCHEMA_MIGRATIONS=yes`, and `MIGRATION_DATABASE_URL`. The migration connection must be the direct (unpooled) Neon development endpoint. Confirm both database URLs point to the development branch before running:
 
 ```sh
 pnpm --filter @hcp/api db:migrate
