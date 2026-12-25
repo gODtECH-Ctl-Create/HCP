@@ -18,13 +18,16 @@ Collect only information needed for stated care and operational purposes. Docume
 - Apply least privilege and deny access by default.
 - A hidden button or frontend role check is not authorization.
 - Knowing a patient ID does not grant access to their records.
+- Keep identity-provider subjects mapped to internal user IDs; never use provider IDs as authorization rules.
+- Do not expose clinical endpoints until authentication and authorization are implemented and tested.
 
 ## 3. Database and storage
 
-- Enable Row Level Security on every exposed table.
-- Write explicit select, insert, update, and delete policies.
-- Test cross-patient and cross-professional access denial.
-- Keep service-role and provider secrets server-side only.
+- The Fastify API is the only application-facing database entry point in the current architecture.
+- Keep the Neon connection string and all database credentials in server-side environment variables.
+- Use a dedicated least-privilege runtime database role; do not run the deployed API as the database owner.
+- Before any client-direct database access is considered, enable Row-Level Security on every exposed table and test explicit policies.
+- Keep privileged credentials out of both client applications.
 - Use private storage buckets and short-lived authorized signed URLs.
 - Protect backups, logs, exports, and staging data.
 - Never use real patient data in development, demos, or seed files.
@@ -81,4 +84,4 @@ Before production:
 
 ## 9. Release gate
 
-Do not onboard real patients or process real clinical records until authentication, authorization, credential verification, RLS, audit logs, secure storage, clinical sign-off, privacy documentation, monitoring, and incident response are implemented and tested.
+Do not onboard real patients or process real clinical records until authentication, authorization, credential verification, least-privilege database access, audit logs, secure storage, clinical sign-off, privacy documentation, monitoring, and incident response are implemented and tested.
