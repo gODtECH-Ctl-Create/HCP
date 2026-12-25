@@ -28,4 +28,4 @@ Responsive patient-facing web application, proposed implementation: Next.js with
 
 The app displays backend-authoritative states. It does not decide availability, matching, appointment reservation, professional permissions, or clinical finalization.
 
-Use shared types and validation from packages. Keep mobile UI in this app. Never embed service-role keys, LiveKit API secrets, or other privileged credentials.
+Use shared types and validation from packages. Keep patient browser UI in this app. Never embed service-role keys, LiveKit API secrets, or other privileged credentials.
