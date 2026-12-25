@@ -77,3 +77,35 @@ test("readiness endpoint fails closed when the database is unavailable", async (
     await app.close();
   }
 });
+
+test("unexpected route errors return a generic response without leaking internals", async () => {
+  const app = await buildApp({
+    env: testEnvironment,
+    database: fakeDatabase(async () => undefined),
+  });
+
+  app.get("/test/unexpected-error", async () => {
+    throw new Error("private clinical record or database detail");
+  });
+
+  try {
+    const response = await app.inject({
+      method: "GET",
+      url: "/test/unexpected-error",
+    });
+
+    assert.equal(response.statusCode, 500);
+    assert.deepEqual(response.json(), {
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "An unexpected error occurred.",
+      },
+    });
+    assert.equal(
+      response.body.includes("private clinical record or database detail"),
+      false,
+    );
+  } finally {
+    await app.close();
+  }
+});
