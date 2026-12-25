@@ -1,0 +1,57 @@
+name: HCP API CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/api/**"
+      - "docs/ARCHITECTURE.md"
+      - "docs/API.md"
+      - "docs/SECURITY.md"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - "pnpm-lock.yaml"
+  push:
+    branches: ["backend/api-foundation"]
+    paths:
+      - "backend/api/**"
+      - "docs/ARCHITECTURE.md"
+      - "docs/API.md"
+      - "docs/SECURITY.md"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - "pnpm-lock.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: Typecheck, build, and test API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm --filter @hcp/api typecheck
+
+      - name: Build
+        run: pnpm --filter @hcp/api build
+
+      - name: Test
+        run: pnpm --filter @hcp/api test
