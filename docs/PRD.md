@@ -4,15 +4,18 @@
 
 HCP is an unbranded healthcare access platform. The first release connects patients with verified general medical professionals through immediate or scheduled remote consultations.
 
-The first release has two user-facing applications:
-- **Patient App:** mobile-first experience for patients.
-- **Medical Professionals Portal:** web dashboard for verified medical professionals, initially general doctors.
+The first release has two separate browser-based applications:
+- **Patient Web Application:** responsive patient experience accessed through a browser on desktop or mobile.
+- **Medical Professionals Portal:** separate web dashboard for verified medical professionals, initially general doctors.
+
+Both use one shared backend. Native Android and iOS patient applications are a later phase, not part of the first release.
 
 Both use one shared backend and one source of truth.
 
 ## 2. Goals
 
-1. Let a patient request a consultation immediately without selecting a time.
+1. Deliver the first patient experience through a responsive web application without requiring app-store installation.
+2. Let a patient request a consultation immediately without selecting a time.
 2. Let a patient book a consultation for a future available time.
 3. Match immediate requests to eligible doctors who are genuinely available.
 4. Support video or chat consultations.
@@ -22,13 +25,13 @@ Both use one shared backend and one source of truth.
 
 ## 3. First-release exclusions
 
-No pharmacy ordering or fulfilment, laboratory fulfilment, hospital onboarding or management, nurse home-care bookings, therapist-specific workflows, insurance claims, payment settlement, or complete hospital management system.
+Native Android/iOS applications and app-store distribution are later-phase work. No pharmacy ordering or fulfilment, laboratory fulfilment, hospital onboarding or management, nurse home-care bookings, therapist-specific workflows, insurance claims, payment settlement, or complete hospital management system.
 
 Future directories do not imply that those services are in first-release scope.
 
 ## 4. Personas and access
 
-**Patient:** manages a profile, submits intake, requests or books a consultation, attends sessions, and views records shared with them.
+**Patient:** uses a browser to manage a profile, submit intake, request or book a consultation, attend sessions, and view records shared with them.
 
 **General doctor:** a verified medical professional who manages availability, receives requests, consults patients, documents encounters, and issues clinical instructions within their verified scope.
 
@@ -38,7 +41,7 @@ Future directories do not imply that those services are in first-release scope.
 
 ### 5.1 Consult Now
 
-1. Patient chooses **General Doctor**, then **Consult Now**.
+1. Patient opens the patient web application and chooses **General Doctor**, then **Consult Now**.
 2. The app shows a short intake form. Account details already held are prefilled and not requested again.
 3. Patient describes the main concern, symptoms, onset, severity, relevant history, allergies, and preferred mode (video or chat).
 4. Patient submits the request.
@@ -52,7 +55,7 @@ Future directories do not imply that those services are in first-release scope.
 
 ### 5.2 Book Appointment
 
-1. Patient chooses **General Doctor**, then **Book Appointment**.
+1. Patient opens the patient web application and chooses **General Doctor**, then **Book Appointment**.
 2. Patient completes the same core intake, with any extra scheduling details required.
 3. Patient browses future availability and selects a published slot.
 4. Backend atomically reserves the slot and prevents double booking.
@@ -122,8 +125,10 @@ An ended video call does not automatically mean the clinical record is complete.
 
 ## 10. First-release success criteria
 
-A test patient can create an account, submit intake, request an immediate consultation, be matched with an available doctor, join a video or chat session, and receive the finalized report and any prescription or test request.
+A test patient can use a browser to create an account, submit intake, request an immediate consultation, be matched with an available doctor, join a video or chat session, and receive the finalized report and any prescription or test request.
 
-A test patient can also select a future slot, reserve it without double booking, attend the appointment, and receive the resulting records.
+A test patient can also use a browser to select a future slot, reserve it without double booking, attend the appointment, and receive the resulting records.
+
+A later native application must be able to use the same backend contracts and authorization rules.
 
 Critical workflows must be tested with separate patient and doctor accounts, including unauthorized access attempts and race conditions.
