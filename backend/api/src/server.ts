@@ -1,7 +1,10 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { buildApp } from "./app.js";
 import { parseEnvironment } from "./config/env.js";
+
+dotenv.config({ path: fileURLToPath(new URL("../../../.env", import.meta.url)) });
 
 async function startServer() {
   const env = parseEnvironment();
