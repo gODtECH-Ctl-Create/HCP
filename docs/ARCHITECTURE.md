@@ -1,26 +1,24 @@
 # System Architecture
 
-## 1. Architectural shape
+## 1. Product and delivery model
 
-HCP is a web-first monorepo with independently deployable applications and one authoritative backend.
+HCP is a web-only platform for the first release. Every user category accesses HCP through a web application in a browser. There are no native Android/iOS apps in the current delivery scope.
 
-- **apps/patient:** responsive patient-facing web application for the first release.
-- **apps/professionals:** separate medical professionals web portal.
-- **backend/api:** dedicated TypeScript API shared by both applications and future native clients.
+The user experiences are separate applications with layouts optimized for their work:
 
-Both applications are browser-based initially. A native Android and iOS patient app is a later phase and will reuse the same backend.
-- **backend/api/migrations:** versioned PostgreSQL schema migrations.
-- **packages:** shared, framework-agnostic contracts and selectively reusable UI.
+- **Patient web app:** mobile-first, responsive interface for patients using phones, tablets, or desktops.
+- **Medical professionals web app:** desktop-first, wide workspace for doctors managing queues, schedules, consultations, patient context, and clinical documentation. Essential workflows remain usable on tablets and phones.
+- **Future provider web apps:** pharmacy, laboratory, hospital, nursing/home-care, and other provider experiences will also be browser-based when those modules are approved.
 
-Pharmacy, laboratory, and hospital portals are future modules, not first-release dependencies.
+Each application may be independently deployed, but all use one shared backend and the same authoritative data and authorization rules. A future native app may be considered separately, but it is not an assumption or dependency in the current roadmap.
 
 ## 2. Technology decisions
 
 | Concern | Current choice | State |
 | --- | --- | --- |
-| Patient app | Next.js responsive web app | First-release direction |
-| Professionals portal | Next.js web app | First-release direction |
-| Future patient mobile app | Expo + React Native | Later phase; not being built now |
+| Patient web app | Next.js responsive web app | First-release direction |
+| Professionals web app | Next.js desktop-first responsive web app | First-release direction |
+| Future provider experiences | Separate browser-based web apps | Later phases |
 | Monorepo | pnpm workspaces + Turborepo | Scaffolded |
 | API | Fastify 5 + TypeScript | Initial scaffold committed on feature branch |
 | Database | Neon PostgreSQL 18 | Development branch provisioned |
@@ -33,15 +31,27 @@ Pharmacy, laboratory, and hospital portals are future modules, not first-release
 
 The database is Neon. Supabase is not the active database or authentication choice for this implementation.
 
-## 3. Runtime boundaries
+## 3. Application experience boundaries
 
-### Patient application
+### Patient web app
 
-Owns patient-facing pages, forms, and browser interaction. Build responsive layouts for mobile and desktop browsers. A Progressive Web App (PWA) install experience may be considered, but it is not required for the first release. It must not decide doctor eligibility, matching, appointment acceptance, clinical permissions, or report finalization.
+Mobile-first and responsive. It owns patient-facing pages, intake forms, appointment booking, consultation access, and medical-document views. Patients must be able to use it through a browser without installing an application.
 
-### Professionals portal
+### Medical professionals web app
 
-Owns doctor-facing workflows. It may access only patient data needed for an assigned or otherwise authorized care relationship. Knowing a patient identifier does not grant access.
+Desktop-first with a wider workspace. Prioritize:
+- information-dense but readable patient and appointment views;
+- clear consultation queue and status visibility;
+- schedule/calendar management;
+- consultation workspace with patient context alongside notes where screen width permits;
+- structured clinical documentation;
+- keyboard-friendly interactions and accessible controls.
+
+Do not make desktop the only usable screen size. Doctors may need to check a request or schedule from a tablet or phone. On narrow screens, simplify the layout and prioritize essential tasks rather than shrinking a desktop dashboard.
+
+### Future provider web apps
+
+Every future provider category gets a role-appropriate web experience, not a shared generic dashboard with unrestricted access. Pharmacy, laboratory, hospital, nursing/home-care, and other modules remain future scope. Their navigation and capabilities depend on verified organization/professional credentials and permitted scope.
 
 ### Backend API
 
@@ -57,7 +67,7 @@ The Fastify API is the only application-facing entry point for protected busines
 - LiveKit token generation;
 - audit events and notifications.
 
-Client applications must never receive a privileged database credential or make authoritative writes directly to Neon. Keep API contracts independent of browser-specific mechanics so a future native app can use the same business logic.
+Client applications must never receive a privileged database credential or make authoritative writes directly to Neon. Keep API contracts independent of browser-specific mechanics.
 
 ## 4. Domain modules
 
@@ -124,19 +134,20 @@ Do not record video or audio by default. Any future recording feature requires l
 - **@hcp/ui:** reusable components only where design and platform semantics genuinely overlap.
 - **@hcp/utilities:** framework-agnostic helpers.
 
-Do not force all UI into a shared package. Keep browser UI in each web application. If a native app is introduced later, share domain contracts and validation rather than forcing browser components into React Native.
+Do not force all UI into a shared package. Keep browser UI in each web application.
 
 ## 10. Deployment
 
-Deploy patient web app, professionals portal, and backend independently. Use separate development, staging, and production environments. Keep environment-specific secrets outside GitHub. Review and deploy database migrations through controlled CI/CD. The development API must point only to the Neon development branch.
+Deploy the patient web app, professionals web app, future provider web apps, and backend independently. Use separate development, staging, and production environments. Keep environment-specific secrets outside GitHub. Review and deploy database migrations through controlled CI/CD. The development API must point only to the Neon development branch.
 
 ## 11. Guardrails
 
+- All first-release user experiences are web applications.
+- No native app or app-store release is a first-release dependency.
 - No privileged database key in client code.
 - No frontend-only authorization.
 - No patient-record access based only on a supplied identifier.
 - No client-side matching or slot authority.
 - No mock authentication in a live environment.
 - No real patient data in development fixtures or public demos.
-- No future provider portal required by the first release.
-- Web-first must not become web-only backend design.
+- Future provider portals are not first-release dependencies.
