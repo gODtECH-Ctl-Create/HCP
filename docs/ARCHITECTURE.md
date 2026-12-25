@@ -2,10 +2,12 @@
 
 ## 1. Architectural shape
 
-HCP is a monorepo with independently deployable applications and one authoritative backend.
+HCP is a web-first monorepo with independently deployable applications and one authoritative backend.
 
-- **apps/patient:** patient mobile application.
-- **apps/professionals:** medical professionals web portal.
+- **apps/patient:** responsive patient-facing web application for the first release.
+- **apps/professionals:** separate medical professionals web portal.
+
+Both applications are browser-based initially. A native Android and iOS patient app is a later phase and will reuse the same backend.
 - **backend/api:** dedicated TypeScript API shared by both applications.
 - **backend/api/migrations:** versioned PostgreSQL schema migrations.
 - **packages:** shared, framework-agnostic contracts and selectively reusable UI.
@@ -16,8 +18,9 @@ Pharmacy, laboratory, and hospital portals are future modules, not first-release
 
 | Concern | Current choice | State |
 | --- | --- | --- |
-| Patient app | Expo + React Native | Planned |
-| Professionals portal | Next.js | Planned |
+| Patient app | Next.js responsive web app | First-release direction |
+| Professionals portal | Next.js web app | First-release direction |
+| Future patient mobile app | Expo + React Native | Later phase; not being built now |
 | Monorepo | pnpm workspaces + Turborepo | Scaffolded |
 | API | Fastify 5 + TypeScript | Initial scaffold committed on feature branch |
 | Database | Neon PostgreSQL 18 | Development branch provisioned |
@@ -34,7 +37,7 @@ The database is Neon. Supabase is not the active database or authentication choi
 
 ### Patient application
 
-Owns patient-facing screens and local interaction. It must not decide doctor eligibility, matching, appointment acceptance, clinical permissions, or report finalization.
+Owns patient-facing pages, forms, and browser interaction. Build responsive layouts for mobile and desktop browsers. A Progressive Web App (PWA) install experience may be considered, but it is not required for the first release. It must not decide doctor eligibility, matching, appointment acceptance, clinical permissions, or report finalization.
 
 ### Professionals portal
 
@@ -54,7 +57,7 @@ The Fastify API is the only application-facing entry point for protected busines
 - LiveKit token generation;
 - audit events and notifications.
 
-Client applications must never receive a privileged database credential or make authoritative writes directly to Neon.
+Client applications must never receive a privileged database credential or make authoritative writes directly to Neon. Keep API contracts independent of browser-specific mechanics so a future native app can use the same business logic.
 
 ## 4. Domain modules
 
@@ -121,11 +124,11 @@ Do not record video or audio by default. Any future recording feature requires l
 - **@hcp/ui:** reusable components only where design and platform semantics genuinely overlap.
 - **@hcp/utilities:** framework-agnostic helpers.
 
-Do not force all UI into a shared package. Mobile and web should retain native interaction patterns.
+Do not force all UI into a shared package. Keep browser UI in each web application. If a native app is introduced later, share domain contracts and validation rather than forcing browser components into React Native.
 
 ## 10. Deployment
 
-Deploy patient app, professionals portal, and backend independently. Use separate development, staging, and production environments. Keep environment-specific secrets outside GitHub. Review and deploy database migrations through controlled CI/CD. The development API must point only to the Neon development branch.
+Deploy patient web app, professionals portal, and backend independently. Use separate development, staging, and production environments. Keep environment-specific secrets outside GitHub. Review and deploy database migrations through controlled CI/CD. The development API must point only to the Neon development branch.
 
 ## 11. Guardrails
 
@@ -136,3 +139,4 @@ Deploy patient app, professionals portal, and backend independently. Use separat
 - No mock authentication in a live environment.
 - No real patient data in development fixtures or public demos.
 - No future provider portal required by the first release.
+- Web-first must not become web-only backend design.
