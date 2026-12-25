@@ -25,6 +25,7 @@ export async function buildApp({ env, database }: BuildAppOptions) {
         censor: "[REDACTED]",
       },
     },
+    requestIdHeader: false,
     genReqId: () => randomUUID(),
     trustProxy: false,
   });
