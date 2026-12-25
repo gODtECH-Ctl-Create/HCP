@@ -1,9 +1,11 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { Pool } from "pg";
 import { parseEnvironment } from "../src/config/env.js";
+
+dotenv.config({ path: fileURLToPath(new URL("../../../.env", import.meta.url)) });
 
 async function runMigrations() {
   if (process.env.MIGRATION_TARGET !== "development") {
