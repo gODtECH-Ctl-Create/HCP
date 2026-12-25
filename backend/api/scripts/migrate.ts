@@ -21,8 +21,14 @@ async function runMigrations() {
   }
 
   const env = parseEnvironment();
+  if (!env.MIGRATION_DATABASE_URL) {
+    throw new Error(
+      "MIGRATION_DATABASE_URL must be set to the Neon direct (unpooled) development connection string.",
+    );
+  }
+
   const pool = new Pool({
-    connectionString: env.DATABASE_URL,
+    connectionString: env.MIGRATION_DATABASE_URL,
     max: 1,
     connectionTimeoutMillis: 5_000,
     application_name: "hcp-schema-migrations",
