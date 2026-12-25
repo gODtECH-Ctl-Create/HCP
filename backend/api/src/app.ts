@@ -53,7 +53,12 @@ export async function buildApp({ env, database }: BuildAppOptions) {
   });
 
   app.setErrorHandler((error, request, reply) => {
-    const statusCode = error.statusCode ?? 500;
+    const statusCode =
+      error instanceof Error &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number"
+        ? error.statusCode
+        : 500;
 
     if (statusCode >= 400 && statusCode < 500) {
       const code = statusCode === 429 ? "RATE_LIMITED" : "REQUEST_REJECTED";
