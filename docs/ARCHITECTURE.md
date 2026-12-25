@@ -6,9 +6,9 @@ HCP is a web-first monorepo with independently deployable applications and one a
 
 - **apps/patient:** responsive patient-facing web application for the first release.
 - **apps/professionals:** separate medical professionals web portal.
+- **backend/api:** dedicated TypeScript API shared by both applications and future native clients.
 
 Both applications are browser-based initially. A native Android and iOS patient app is a later phase and will reuse the same backend.
-- **backend/api:** dedicated TypeScript API shared by both applications.
 - **backend/api/migrations:** versioned PostgreSQL schema migrations.
 - **packages:** shared, framework-agnostic contracts and selectively reusable UI.
 
