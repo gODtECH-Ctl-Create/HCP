@@ -1,42 +1,38 @@
 # ADR-004: Authentication provider selection remains open
 
-- **Status:** Deferred pending mobile and onboarding verification
+- **Status:** Deferred pending web-first proof of compatibility and future native-app requirements
 - **Date:** 2026-12-25
 
 ## Context
 
-HCP needs one identity system that works for the patient mobile application and the professionals web portal. It must support server-verified sessions, secure native session storage, identity linking to internal HCP accounts, professional verification, and a path to phone-based patient onboarding if that becomes a product requirement.
+HCP's first release consists of two separate browser-based applications: a responsive patient web application and a medical professionals web portal. A native Android and iOS patient application is a later phase.
 
-The connected Neon project is in an AWS region where Neon Managed Better Auth is available. Managed Better Auth is a credible default for a web-only application, but HCP is not web-only.
+HCP needs one identity system for both current web applications and a future native client. It must support secure browser sessions, server-verified authentication to the Fastify API, account recovery and verification, identity mapping to internal HCP accounts, and a viable future native session flow.
 
-## Evidence and compatibility gap
-
-- Neon Managed Better Auth supports its documented subset of Better Auth plugins and exposes a managed SDK. Its current quick starts focus on Next.js, React, and TanStack Router.
-- The generic Better Auth Expo integration documents a server-side Expo plugin and a native client plugin for secure cookie storage and deep links.
-- Neon Managed Better Auth does not let application code install arbitrary server plugins. A complete Expo sign-in, callback, session restoration, and authenticated API request flow has not yet been demonstrated with the managed Neon client.
-- Neon Managed Better Auth's phone-number flow requires an existing account with a verified phone number to sign in by phone. It does not provide phone-only first-time signup through that managed flow.
-- Self-hosted Better Auth can use PostgreSQL, and its Expo integration and phone-number plugin provide a route to native session handling and configurable SMS delivery. That route adds API ownership and operational responsibilities.
+The connected Neon project supports Neon Managed Better Auth in its configured region. Self-hosted Better Auth is another candidate because it gives HCP direct control over server plugins and session integration.
 
 ## Decision
 
-Do not enable an authentication provider until a short proof of compatibility demonstrates all of the following on the patient Expo app and professionals web app:
+Do not provision an authentication provider until a short proof of compatibility demonstrates:
 
-1. Sign-up and sign-in.
-2. Session persistence after app restart and browser refresh.
-3. Sign-out and session revocation behaviour.
-4. Secure bearer-token or cookie authentication to the Fastify API.
-5. Internal identity mapping to `user_accounts`.
-6. Account recovery and verification.
-7. A clear patient onboarding policy: email/password, phone OTP, or both.
+1. Patient and professional sign-up/sign-in in separate web applications.
+2. Secure session handling across browser refresh and multiple tabs.
+3. Sign-out, session revocation, account recovery, and verification.
+4. Secure authentication from both applications to the Fastify API.
+5. Internal identity mapping to user_accounts.
+6. Clear patient onboarding policy: email/password, phone one-time password (OTP), or both.
+7. A documented path for a future Expo/React Native app to authenticate without weakening API authorization.
 
 Keep the API identity boundary provider-neutral. Do not create a mock login, accept client-supplied user IDs as identity, or expose clinical operations before server-side identity verification and authorization are complete.
 
 ## Options to evaluate
 
-1. **Self-hosted Better Auth on the Fastify API:** best control over Expo integration and custom phone OTP, with SMS delivery and auth operations owned by HCP.
-2. **Neon Managed Better Auth:** lower auth-server operations, subject to proving Expo native session/cookie compatibility and accepting its phone sign-up limitation.
-3. **External identity provider:** consider only if it offers the required Expo and web flows, suitable backend JWT verification, and acceptable cost/data-processing terms.
+1. **Neon Managed Better Auth:** evaluate first for the current web-first release. Verify session validation from Fastify, multi-app cookie/domain strategy, account recovery, phone onboarding needs, and migration path to native clients.
+2. **Self-hosted Better Auth on the Fastify backend:** gives HCP more control over plugins, session policy, and future Expo integration, but HCP owns more authentication operations and maintenance.
+3. **External identity provider:** consider only if it supports both current web apps and future native clients, provides suitable backend token verification, and has acceptable cost and data-processing terms.
 
 ## Consequences
 
-The development database has an identity-mapping table, `user_identities`, but no auth provider has been provisioned and no auth credentials have been created. This is intentional. A working end-to-end login is a prerequisite for mounting protected patient and professional API routes.
+The development database has an identity-mapping table, user_identities, but no auth provider has been provisioned and no auth credentials have been created. This is intentional. A working end-to-end login is a prerequisite for mounting protected patient and professional API routes.
+
+The first release does not need native application infrastructure. However, API authorization and identity contracts must remain independent of browser-specific session mechanics.
