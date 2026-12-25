@@ -11,7 +11,7 @@ The platform has multiple user-facing applications and future provider portals, 
 
 Use one Git repository with independently deployable applications under apps/, backend implementation under backend/, reusable contracts under packages/, and product/engineering documentation under docs/.
 
-The initial active applications are the patient mobile app and medical professionals web portal. Pharmacy, laboratory, and hospital are reserved for later phases.
+The first-release applications are a responsive patient web application and a separate medical professionals web portal. A native Android and iOS patient app is a later phase and will reuse the same backend API and shared domain contracts. Pharmacy, laboratory, and hospital are reserved for later phases.
 
 ## Consequences
 
