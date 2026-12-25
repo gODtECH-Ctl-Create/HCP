@@ -1,6 +1,6 @@
 # API and Service Contracts
 
-Endpoint names are illustrative until implementation and versioning are approved.
+The first API increment is a Fastify service. Only operational health routes are currently exposed. The clinical routes below define the planned contract and must not be treated as implemented until their authentication and authorization checks exist.
 
 ## 1. General rules
 
@@ -12,7 +12,16 @@ Endpoint names are illustrative until implementation and versioning are approved
 - Paginate lists and avoid returning full clinical records by default.
 - Never include privileged secrets or internal provider tokens in responses.
 
-## 2. Patient operations
+## 2. Operational routes currently implemented
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | /health/live | Process liveness; does not query Neon |
+| GET | /health/ready | Checks that the API can reach the configured PostgreSQL database |
+
+The readiness route returns HTTP 503 when the database is unavailable. Neither route exposes connection details.
+
+## 3. Planned patient operations
 
 | Operation | Purpose |
 | --- | --- |
@@ -29,7 +38,7 @@ Endpoint names are illustrative until implementation and versioning are approved
 | GET /v1/patient/records | List records shared with patient |
 | GET /v1/patient/documents/{id} | Obtain authorized document access |
 
-## 3. Professional operations
+## 4. Planned professional operations
 
 | Operation | Purpose |
 | --- | --- |
@@ -49,24 +58,24 @@ Endpoint names are illustrative until implementation and versioning are approved
 | POST /v1/encounters/{id}/prescriptions | Create prescription |
 | POST /v1/encounters/{id}/test-requests | Create test request |
 
-## 4. Critical server operations
+## 5. Critical server operations
 
 **Immediate request submission:** validate patient, intake, mode, and safety screening. Create request and start matching. Matching rules are never client authority.
 
 **Offer acceptance:** acceptance is atomic. If two professionals attempt to accept the same request, only one succeeds; the other receives a conflict response.
 
-**Appointment reservation:** recheck the slot in a transaction and reserve only if it remains available. A stale slot displayed in the app is not sufficient.
+**Appointment reservation:** recheck the slot in a transaction and reserve only if it remains available. A stale slot displayed in the app is not sufficient. The database rejects overlapping active reservations.
 
 **Video token issuance:** check consultation participation and current access, then return a short-lived token. The LiveKit API secret never reaches a frontend.
 
 **Encounter finalization:** check responsible professional and permissions, validate required fields, record who finalized and when, and prevent silent mutation after finalization. Corrections use an auditable amendment workflow.
 
-## 5. Error conventions
+## 6. Error conventions
 
 Use stable codes such as UNAUTHENTICATED, FORBIDDEN, VALIDATION_FAILED, SLOT_UNAVAILABLE, REQUEST_ALREADY_ASSIGNED, REQUEST_EXPIRED, PROFESSIONAL_UNAVAILABLE, CONSULTATION_NOT_ACCESSIBLE, ENCOUNTER_ALREADY_FINALIZED, and RATE_LIMITED.
 
 Messages must not reveal whether another patient's private record exists.
 
-## 6. Realtime events
+## 7. Realtime events
 
 Realtime events may notify clients about request status, appointment changes, consultation presence, and new messages. Treat events as hints to refresh authoritative data. Re-check access on subscriptions and data retrieval.

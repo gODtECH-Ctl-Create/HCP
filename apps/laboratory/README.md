@@ -1,6 +1,8 @@
-# Laboratory Portal
+# Laboratory Web Application
 
 **Status:** future module; not part of the first release.
+
+This will be a browser-based web application for verified laboratories and authorized staff.
 
 Possible responsibilities include laboratory onboarding, service catalogue, test request handling, sample workflow, result submission, and notifications.
 
