@@ -140,6 +140,10 @@ The API persists metadata-only audit events for account creation, patient profil
 
 The audit_events table is created by the initial schema migration. Audit coverage for authentication recovery, administrator verification, appointments, consultations, and clinical record access must be added with those workflows.
 
-## 12. Background dispatcher\n\nRun the dispatcher as a separate long-lived worker using `pnpm --filter @hcp/api worker`. It uses the same development or production `DATABASE_URL` as the API and polls every five seconds, processing up to 20 queued requests per cycle. Deploy it as a separate process/service; do not expose a public endpoint to trigger dispatch. The migration adds a partial unique index that permits at most one active offer per request. Apply migration 0005 to the development database before starting the worker. Production migration and worker deployment require a separate release approval.\n\n## 13. Realtime events
+## 12. Background dispatcher
+
+Run the dispatcher as a separate long-lived worker using `pnpm --filter @hcp/api worker`. It uses the same development or production `DATABASE_URL` as the API and polls every five seconds, processing up to 20 queued requests per cycle. Deploy it as a separate process/service; do not expose a public endpoint to trigger dispatch. The migration adds a partial unique index that permits at most one active offer per request. Apply migration 0005 to the development database before starting the worker. Production migration and worker deployment require a separate release approval.
+
+## 13. Realtime events
 
 Realtime events may notify clients about request status, appointment changes, consultation presence, and new messages. Treat events as hints to refresh authoritative data. Re-check access on subscriptions and data retrieval.
