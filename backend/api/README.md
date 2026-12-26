@@ -52,6 +52,10 @@ Doctor applications always begin in pending_verification. Public endpoints canno
 
 The first authenticated API request creates an internal HCP account and maps the Managed Better Auth subject through user_identities. Existing accounts are not auto-linked merely because their email matches. An existing unmapped email returns ACCOUNT_LINK_REQUIRED and must go through a trusted recovery process.
 
+## Audit events
+
+Metadata-only audit events are written transactionally for account creation, patient profile creation and updates, doctor application submission, and professional profile updates. Do not place symptoms, clinical notes, passwords, tokens, or raw credential evidence in audit metadata.
+
 ## Still to implement
 
 - Trusted administrator workflow for professional credential review.
@@ -60,6 +64,8 @@ The first authenticated API request creates an internal HCP account and maps the
 - Appointment slot search and atomic reservation.
 - Consultation lifecycle, chat, and video.
 - Clinical encounters, notes, prescriptions, test requests, and reports.
-- Audit coverage, resource-level authorization tests, and production security hardening.
+- Browser-based sign-up, email verification, sign-in, and API integration test once the patient and professionals web apps exist. The current repository has no browser frontend to exercise end-to-end yet.
+- Expand audit coverage to authentication recovery, administrator verification, appointments, consultations, and clinical record access.
+- Production security and privacy hardening, including independent authorization review.
 
 Never use real patient data in development.
