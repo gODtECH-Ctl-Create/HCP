@@ -27,7 +27,7 @@ test("migration 0005 verifies offered-request and active-offer consistency befor
   const sql = await readFile(migrationUrl, "utf8");
 
   assert.match(sql, /RAISE EXCEPTION 'Migration 0005 found an active offer/);
-  assert.match(sql, /count\(\)[\s\S]*<> 1/);
+  assert.match(sql, /count\(\s*\*\s*\)[\s\S]*<>\s*1/);
   assert.match(sql, /IS DISTINCT FROM/);
   assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS consultation_offers_one_active_per_request/);
 });
