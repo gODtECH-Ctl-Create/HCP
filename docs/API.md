@@ -71,9 +71,9 @@ Reviewer roles live in `admin_user_roles` and are never granted through public A
 | GET | /v1/professional/requests | List active offers for the authenticated doctor |
 | POST | /v1/professional/requests/{requestId}/accept | Atomically accept an offer and create a communication session |
 | POST | /v1/professional/requests/{requestId}/decline | Decline an active offer |
-| GET | /v1/doctors/{professionalUserId}/slots | Search advisory future appointment slots |
+| GET | /v1/doctors | List verified general doctors and supported consultation modes |\n| GET | /v1/doctors/{professionalUserId}/slots | Search advisory future appointment slots |
 | POST | /v1/appointments | Revalidate and reserve a future appointment |
-| GET | /v1/appointments | List the authenticated patient's appointments |
+| GET | /v1/appointments | List the authenticated patient's appointments |\n| GET | /v1/professional/appointments | List appointments belonging to the authenticated doctor |
 
 Consult Now accepts patient-entered intake only. Matching is not diagnosis, clinical triage, or emergency dispatch. The initial implementation offers a request to one eligible verified doctor for a short period; unmatched or declined requests return to the queue. Queue retry and background dispatch are a later increment. The API returns emergency guidance; possible emergencies must be directed to urgent local care.
 
