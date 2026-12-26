@@ -21,7 +21,7 @@ The first authenticated API increment now resolves Managed Better Auth identitie
 | GET | /health/ready | Checks that the API can reach PostgreSQL |
 | GET | /v1/me | Resolve the authenticated identity to an HCP account and profile status |
 
-All /v1 routes require a bearer token. They return HTTP 503 if authentication is not configured and HTTP 401 if the token is missing, invalid, or expired.
+All /v1 routes require a bearer token. They return HTTP 503 if authentication is not configured or the signing-key service is unavailable, and HTTP 401 if the token is missing, invalid, or expired.
 
 ## 3. Implemented patient profile routes
 
