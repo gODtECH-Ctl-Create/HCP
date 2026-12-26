@@ -112,7 +112,7 @@ async function requireReviewer(database: AppDatabase, principal: AuthPrincipal) 
 const professionalManagementRoutes: FastifyPluginAsync<ProfessionalManagementOptions> = async (app, { database }) => {
   app.get("/v1/professional/availability", async (request, reply) => {
     const context = await professionalAccount(database, principalOf(request));
-    if ("error" in context) return sendError(reply, 404, context.error, "A supported professional profile was not found.");
+    if ("error" in context) return sendError(reply, 404, context.error ?? "PROFESSIONAL_PROFILE_NOT_FOUND", "A supported professional profile was not found.");
     const [rules, exceptions] = await Promise.all([
       database.query(
         `SELECT id, weekday, starts_at, ends_at, timezone, slot_duration_minutes,
@@ -137,7 +137,7 @@ const professionalManagementRoutes: FastifyPluginAsync<ProfessionalManagementOpt
     const parsed = AvailabilitySchema.safeParse(request.body ?? {});
     if (!parsed.success) return sendError(reply, 400, "VALIDATION_FAILED", "Check the weekly availability rules and try again.");
     const context = await professionalAccount(database, principalOf(request));
-    if ("error" in context) return sendError(reply, 404, context.error, "A supported professional profile was not found.");
+    if ("error" in context) return sendError(reply, 404, context.error ?? "PROFESSIONAL_PROFILE_NOT_FOUND", "A supported professional profile was not found.");
 
     const client = await database.connect();
     try {
@@ -183,7 +183,7 @@ const professionalManagementRoutes: FastifyPluginAsync<ProfessionalManagementOpt
     const parsed = ExceptionSchema.safeParse(request.body ?? {});
     if (!parsed.success) return sendError(reply, 400, "VALIDATION_FAILED", "Check the availability exception and try again.");
     const context = await professionalAccount(database, principalOf(request));
-    if ("error" in context) return sendError(reply, 404, context.error, "A supported professional profile was not found.");
+    if ("error" in context) return sendError(reply, 404, context.error ?? "PROFESSIONAL_PROFILE_NOT_FOUND", "A supported professional profile was not found.");
 
     const client = await database.connect();
     try {
@@ -217,7 +217,7 @@ const professionalManagementRoutes: FastifyPluginAsync<ProfessionalManagementOpt
     const params = z.object({ exceptionId: UuidSchema }).safeParse(request.params);
     if (!params.success) return sendError(reply, 400, "VALIDATION_FAILED", "A valid exception identifier is required.");
     const context = await professionalAccount(database, principalOf(request));
-    if ("error" in context) return sendError(reply, 404, context.error, "A supported professional profile was not found.");
+    if ("error" in context) return sendError(reply, 404, context.error ?? "PROFESSIONAL_PROFILE_NOT_FOUND", "A supported professional profile was not found.");
 
     const client = await database.connect();
     try {
@@ -254,7 +254,7 @@ const professionalManagementRoutes: FastifyPluginAsync<ProfessionalManagementOpt
     const parsed = AcceptingSchema.safeParse(request.body ?? {});
     if (!parsed.success) return sendError(reply, 400, "VALIDATION_FAILED", "Provide an accepting boolean.");
     const context = await professionalAccount(database, principalOf(request));
-    if ("error" in context) return sendError(reply, 404, context.error, "A supported professional profile was not found.");
+    if ("error" in context) return sendError(reply, 404, context.error ?? "PROFESSIONAL_PROFILE_NOT_FOUND", "A supported professional profile was not found.");
 
     const client = await database.connect();
     try {
