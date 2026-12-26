@@ -1,6 +1,6 @@
 # API and Service Contracts
 
-The authenticated API resolves Managed Better Auth identities into HCP accounts and supports patient and general-doctor onboarding, doctor management, Consult Now requests, and future appointment booking. Clinical encounter, messaging, and video provider workflows remain planned.
+The authenticated API resolves Managed Better Auth identities into HCP accounts and supports patient and general-doctor onboarding, doctor management, Consult Now requests, reliable queue dispatch, and future appointment booking. Clinical encounter, messaging, and video provider workflows remain planned.
 
 ## 1. General rules
 
@@ -75,7 +75,7 @@ Reviewer roles live in `admin_user_roles` and are never granted through public A
 | POST | /v1/appointments | Revalidate and reserve a future appointment |
 | GET | /v1/appointments | List the authenticated patient's appointments |\n| GET | /v1/professional/appointments | List appointments belonging to the authenticated doctor |
 
-Consult Now accepts patient-entered intake only. Matching is not diagnosis, clinical triage, or emergency dispatch. The initial implementation offers a request to one eligible verified doctor for a short period; unmatched or declined requests return to the queue. Queue retry and background dispatch are a later increment. The API returns emergency guidance; possible emergencies must be directed to urgent local care.
+Consult Now accepts patient-entered intake only. Matching is not diagnosis, clinical triage, or emergency dispatch. The API makes an initial offer to one eligible verified doctor. A separate dispatcher expires stale offers, returns requests to the queue, and offers each request to the next eligible doctor who has not already received it. Requests expire at their overall matching deadline. If no eligible doctor is available, the request remains queued until a doctor becomes eligible or the deadline is reached. The dispatcher uses row locks with SKIP LOCKED so multiple worker instances can share the queue safely. The API returns emergency guidance; possible emergencies must be directed to urgent local care.
 
 Offer acceptance rechecks verification, accepting status, schedule, exceptions, and capacity in a transaction. Session creation does not create or finalize a clinical encounter. Slot discovery is advisory; booking revalidates the schedule and relies on database exclusion constraints to prevent overlapping reservations.
 
@@ -116,7 +116,7 @@ Offer acceptance rechecks verification, accepting status, schedule, exceptions, 
 
 ## 9. Critical server operations
 
-**Immediate request submission:** validate patient, intake, mode, and safety screening. Create request and start matching. Matching rules are never client authority.
+**Immediate request submission:** validate patient, intake, mode, and safety screening. Create the request and attempt the initial offer. The dispatcher then handles queued requests, expired offers, retries, and request deadlines. Matching rules are never client authority.
 
 **Offer acceptance:** acceptance is atomic. If two professionals attempt to accept the same request, only one succeeds; the other receives a conflict response.
 
@@ -134,10 +134,10 @@ Messages must not reveal whether another patient's private record exists.
 
 ## 11. Audit events
 
-The API persists metadata-only audit events for account creation, patient profile creation and updates, doctor application submission, professional profile updates, weekly availability replacement, availability exception creation/deletion, immediate accepting-status changes, and professional credential review decisions. Audit writes are part of the corresponding database transaction. Event metadata records changed field names or workflow state only; it must never contain symptoms, clinical notes, passwords, tokens, or raw credential evidence.
+The API persists metadata-only audit events for account creation, patient profile creation and updates, doctor application submission, professional profile updates, weekly availability replacement, availability exception creation/deletion, immediate accepting-status changes, professional credential review decisions, and consultation offer dispatch. Dispatch events use a null actor to identify a system-initiated operation. Event metadata records workflow identifiers and state only; it must never contain symptoms, clinical notes, passwords, tokens, or raw credential evidence.
 
 The audit_events table is created by the initial schema migration. Audit coverage for authentication recovery, administrator verification, appointments, consultations, and clinical record access must be added with those workflows.
 
-## 12. Realtime events
+## 12. Background dispatcher\n\nRun the dispatcher as a separate long-lived worker using `pnpm --filter @hcp/api worker`. It uses the same development or production `DATABASE_URL` as the API and polls every five seconds, processing up to 20 queued requests per cycle. Deploy it as a separate process/service; do not expose a public endpoint to trigger dispatch. The migration adds a partial unique index that permits at most one active offer per request. Apply migration 0005 to the development database before starting the worker. Production migration and worker deployment require a separate release approval.\n\n## 13. Realtime events
 
 Realtime events may notify clients about request status, appointment changes, consultation presence, and new messages. Treat events as hints to refresh authoritative data. Re-check access on subscriptions and data retrieval.
