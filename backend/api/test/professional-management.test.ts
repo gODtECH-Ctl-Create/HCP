@@ -149,3 +149,47 @@ test("professional verification queue is unavailable to ordinary doctors", async
     await app.close();
   }
 });
+
+
+test("weekly schedule rejects overlapping windows", async () => {
+  const { database } = makeDatabase();
+  const app = await makeApp(database);
+  try {
+    const response = await app.inject({
+      method: "PUT",
+      url: "/v1/professional/availability",
+      headers: { authorization: "Bearer doctor-token" },
+      payload: {
+        rules: [
+          { weekday: 1, startsAt: "09:00", endsAt: "13:00", timezone: "Africa/Lagos", effectiveFrom: "2027-01-01" },
+          { weekday: 1, startsAt: "12:00", endsAt: "17:00", timezone: "Africa/Lagos", effectiveFrom: "2027-01-01" },
+        ],
+      },
+    });
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error.code, "VALIDATION_FAILED");
+  } finally {
+    await app.close();
+  }
+});
+
+test("availability exceptions reject reversed time windows", async () => {
+  const { database } = makeDatabase();
+  const app = await makeApp(database);
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/professional/availability/exceptions",
+      headers: { authorization: "Bearer doctor-token" },
+      payload: {
+        startsAt: "2099-01-02T12:00:00Z",
+        endsAt: "2099-01-02T11:00:00Z",
+        exceptionType: "leave",
+      },
+    });
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error.code, "VALIDATION_FAILED");
+  } finally {
+    await app.close();
+  }
+});
