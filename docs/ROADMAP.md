@@ -36,13 +36,14 @@ Ship a complete browser-based patient-to-doctor care journey before activating a
 
 ## Phase 3 - Availability and scheduling
 
-- [ ] Recurring doctor availability.
-- [ ] Breaks, leave, and availability exceptions.
-- [ ] Live accepting status and active capacity.
+- [x] Recurring doctor availability.
+- [x] Breaks, leave, and availability exceptions.
+- [x] Live accepting status and active capacity.
 - [ ] Patient intake form.
-- [ ] Consult Now request creation and matching.
-- [ ] Doctor offer acceptance and decline.
-- [ ] Future slot search and atomic booking.
+- [x] Consult Now request creation and initial matching.
+- [x] Queue retry and offer-expiry dispatch.
+- [x] Doctor offer acceptance and decline.
+- [x] Future slot search and atomic booking.
 - [ ] Appointment notifications and tracking.
 
 **Exit:** immediate requests reach one eligible doctor, and future slots cannot be double-booked.

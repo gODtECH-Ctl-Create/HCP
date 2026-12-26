@@ -12,7 +12,8 @@
     "start": "node dist/server.js",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "worker": "tsx src/worker.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.1.0",

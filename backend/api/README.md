@@ -1,11 +1,11 @@
 # HCP API
 
-**Status:** Backend foundation, authentication/profile APIs, doctor schedule management, and privileged credential-review workflow scaffolding. Consult Now matching, appointment booking, consultation, and clinical workflows are not implemented yet.
+**Status:** The backend supports authentication and profile APIs, doctor availability and verification management, Consult Now requests with initial matching and background queue retries, and future appointment booking. Actual chat/video transport and clinical encounter workflows remain planned.
 
 ## Runtime
 
 - Fastify 5 with TypeScript.
-- Neon PostgreSQL through the standard pg driver.
+- Neon PostgreSQL through the standard `pg` driver.
 - Neon Managed Better Auth for identity.
 - Native Node.js Ed25519 verification against Managed Auth JWKS.
 - Zod for request and environment validation.
@@ -14,23 +14,24 @@
 
 ## Run locally
 
-1. Copy the root .env.example to .env.
-2. Set DATABASE_URL to the Neon development branch pooled connection string.
-3. Set MIGRATION_DATABASE_URL to the direct, unpooled development branch connection string for schema migrations.
-4. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL to the development branch values in Neon.
-5. Set CORS_ALLOWED_ORIGINS to the patient and professionals web origins.
-6. From the repository root, run pnpm install.
-7. Run pnpm --filter @hcp/api dev.
+1. Copy the root `.env.example` to `.env`.
+2. Set `DATABASE_URL` to the Neon development branch pooled connection string.
+3. Set `MIGRATION_DATABASE_URL` to the direct, unpooled development branch connection string for schema migrations.
+4. Set `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` to the development branch values in Neon.
+5. Set `CORS_ALLOWED_ORIGINS` to the patient and professionals web origins.
+6. From the repository root, run `pnpm install`.
+7. Run `pnpm --filter @hcp/api dev` to start the API.
+8. In a separate process, run `pnpm --filter @hcp/api worker` to start the consultation dispatcher.
 
-The API listens on port 4000 by default. Never commit real environment files, auth secrets, database credentials, or patient data.
+The API listens on port 4000 by default. The dispatcher polls every five seconds and processes up to 20 queued requests per cycle. Run it as a separate long-lived process/service. Both processes use the same environment-specific `DATABASE_URL`. Never commit real environment files, auth secrets, database credentials, or patient data.
 
 ## Authentication contract
 
-The API accepts an Authorization: Bearer header containing a short-lived Managed Better Auth JWT.
+The API accepts an `Authorization: Bearer` header containing a short-lived Managed Better Auth JWT.
 
 The verifier checks the EdDSA signature against the configured JWKS, issuer, audience, expiry, and verified email claim. The API never trusts client-supplied user IDs or user role claims.
 
-All /v1/* routes fail closed if auth is not configured. A missing or invalid bearer token receives HTTP 401. A missing auth configuration or unavailable signing-key service receives HTTP 503. This keeps an authentication-provider outage distinct from an invalid user token.
+All `/v1/*` routes fail closed if auth is not configured. A missing or invalid bearer token receives HTTP 401. A missing auth configuration or unavailable signing-key service receives HTTP 503. This keeps an authentication-provider outage distinct from an invalid user token.
 
 ## Implemented routes
 
@@ -51,36 +52,59 @@ All /v1/* routes fail closed if auth is not configured. A missing or invalid bea
 | DELETE | /v1/professional/availability/exceptions/:exceptionId | Delete own exception |
 | PATCH | /v1/professional/accepting-status | Toggle immediate acceptance when verified, currently available, and under capacity |
 | GET | /v1/admin/professionals/pending-verification | List pending doctor credentials for authorized reviewers |
-| PATCH | /v1/admin/professionals/:professionalUserId/credentials/:credentialId/review | Review a pending credential
+| PATCH | /v1/admin/professionals/:professionalUserId/credentials/:credentialId/review | Review a pending credential |
+| POST | /v1/consultation-requests | Submit a Consult Now intake and create a request |
+| GET | /v1/consultation-requests/:requestId | Read own consultation request status |
+| GET | /v1/professional/requests | List active offers for the authenticated doctor |
+| POST | /v1/professional/requests/:requestId/accept | Accept an offer and create a communication session record |
+| POST | /v1/professional/requests/:requestId/decline | Decline an active offer |
+| GET | /v1/doctors | List verified general doctors |
+| GET | /v1/doctors/:professionalUserId/slots | Search future appointment slots |
+| POST | /v1/appointments | Revalidate and reserve a future appointment |
+| GET | /v1/appointments | List patient appointments |
+| GET | /v1/professional/appointments | List doctor appointments |
 
-Doctor applications always begin in pending_verification. Public endpoints cannot set verification status or enable immediate consultation acceptance. Admin reviewer access is controlled by the trusted admin_user_roles table; there is no public role-grant endpoint. Credential approval returns CREDENTIAL_EVIDENCE_REQUIRED until a private evidence upload is linked. This prevents a reviewer from approving a registration number without supporting evidence.
+Doctor applications always begin in `pending_verification`. Public endpoints cannot set verification status or enable immediate consultation acceptance. Admin reviewer access is controlled by the trusted `admin_user_roles` table; there is no public role-grant endpoint. Credential approval returns `CREDENTIAL_EVIDENCE_REQUIRED` until a private evidence upload is linked.
 
 ## Identity mapping
 
-The first authenticated API request creates an internal HCP account and maps the Managed Better Auth subject through user_identities. Existing accounts are not auto-linked merely because their email matches. An existing unmapped email returns ACCOUNT_LINK_REQUIRED and must go through a trusted recovery process.
+The first authenticated API request creates an internal HCP account and maps the Managed Better Auth subject through `user_identities`. Existing accounts are not auto-linked merely because their email matches. An existing unmapped email returns `ACCOUNT_LINK_REQUIRED` and must go through a trusted recovery process.
+
+## Consult Now dispatch
+
+The API creates the request and makes an initial offer to one eligible, verified general doctor. If no doctor is immediately available, the request remains queued.
+
+The separate dispatcher:
+
+- expires offers after their response window;
+- returns still-valid requests to the queue after a doctor declines or an offer expires;
+- offers the request to the next eligible doctor who has not already received it;
+- re-checks verification, consultation mode, accepting status, current availability, exceptions, and capacity;
+- expires requests at their overall matching deadline;
+- uses PostgreSQL row locks and `SKIP LOCKED` so multiple worker instances can share the queue safely.
+
+The current request deadline is ten minutes and each offer lasts 90 seconds. These are operational defaults, not a promise that a doctor will be available. Requests do not loop back to the same doctor after that doctor has received an offer. A request with no remaining eligible doctors stays queued until its deadline.
+
+Matching routes requests; it is not diagnosis, clinical triage, or emergency dispatch. The patient receives urgent-care guidance for possible emergencies.
+
+## Migrations and environments
+
+Migration files are immutable once recorded in `hcp_schema_migrations`. Apply migrations to Neon development first, verify the result, and obtain separate approval before applying them to production. PR merges do not automatically migrate production.
+
+Migration `0005_reliable_consultation_dispatch.sql` adds a partial unique index that prevents more than one active offer per request and an index for queued dispatch work. The worker must not be started against a database until migration 0005 has been applied there.
 
 ## Audit events
 
-Metadata-only audit events are written transactionally for account creation, patient profile creation and updates, doctor application submission, and professional profile updates. Do not place symptoms, clinical notes, passwords, tokens, or raw credential evidence in audit metadata.
-
-## Availability and verification rules
-
-- Weekly schedules are replaced transactionally; previous rules are deactivated, not deleted.
-- Schedule windows cannot overlap for the same weekday and effective date range. Use one IANA timezone per weekly schedule and split overnight shifts across weekdays.
-- Exceptions are scoped to the authenticated doctor and audited.
-- A doctor can only enable immediate acceptance when verified, inside an active availability window or extra-availability exception, not blocked by leave/break/unavailable, and below configured active consultation capacity.
-- The accepting flag is not a reservation. Matching must re-check eligibility and capacity atomically when offers are created.
-- Reviewer roles are granted out-of-band by trusted operations. Never expose role assignment through a public API.
-- Credential verification requires a linked private evidence document. Evidence upload is not implemented in this increment.
+Audit events contain metadata only. The dispatcher records system-initiated offer dispatch with a null actor and the patient as the subject. Never place symptoms, clinical notes, passwords, tokens, or raw credential evidence in audit metadata.
 
 ## Still to implement
 
-- Secure private credential evidence upload and review attachment retrieval.
-- Consult Now requests and safe doctor matching.
-- Appointment slot search and atomic reservation.
-- Consultation lifecycle, chat, and video.
+- Secure private credential evidence upload and reviewer attachment retrieval.
+- Actual real-time chat transport and video room/token integration.
+- Consultation room lifecycle, presence, reconnect, cancellation, and timeout handling.
 - Clinical encounters, notes, prescriptions, test requests, and reports.
-- Browser-based sign-up, email verification, sign-in, and API integration test once the patient and professionals web apps exist. The current repository has no browser frontend to exercise end-to-end yet.
+- Appointment and consultation notifications.
+- Browser-based sign-up, email verification, sign-in, and end-to-end tests once the patient and professionals web apps exist.
 - Expand audit coverage to authentication recovery, administrator verification, appointments, consultations, and clinical record access.
 - Production security and privacy hardening, including independent authorization review.
 
