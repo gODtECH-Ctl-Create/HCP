@@ -36,9 +36,9 @@ Ship a complete browser-based patient-to-doctor care journey before activating a
 
 ## Phase 3 - Availability and scheduling
 
-- [ ] Recurring doctor availability.
-- [ ] Breaks, leave, and availability exceptions.
-- [ ] Live accepting status and active capacity.
+- [x] Recurring doctor availability.
+- [x] Breaks, leave, and availability exceptions.
+- [x] Live accepting status and active capacity.
 - [ ] Patient intake form.
 - [x] Consult Now request creation and initial matching.
 - [x] Queue retry and offer-expiry dispatch.
