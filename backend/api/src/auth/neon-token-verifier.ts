@@ -23,6 +23,13 @@ interface JsonWebKeySet {
   keys: Array<Record<string, unknown> & { kid?: string; kty?: string; crv?: string; use?: string }>;
 }
 
+export class AuthenticationProviderUnavailableError extends Error {
+  constructor(message = "Authentication signing keys are temporarily unavailable.") {
+    super(message);
+    this.name = "AuthenticationProviderUnavailableError";
+  }
+}
+
 export function createNeonTokenVerifier(
   authBaseUrl: string,
   jwksUrl: string,
@@ -37,22 +44,40 @@ export function createNeonTokenVerifier(
       return cachedKeys;
     }
 
-    const response = await fetch(keySetUrl, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) {
-      throw new Error(`Unable to load authentication signing keys (HTTP ${response.status}).`);
+    let response: Response;
+    try {
+      response = await fetch(keySetUrl, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(5_000),
+      });
+    } catch {
+      throw new AuthenticationProviderUnavailableError();
     }
 
-    const body: unknown = await response.json();
+    if (!response.ok) {
+      throw new AuthenticationProviderUnavailableError(
+        `Authentication signing-key service returned HTTP ${response.status}.`,
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw new AuthenticationProviderUnavailableError(
+        "Authentication signing-key service returned an unreadable response.",
+      );
+    }
+
     if (
       !body ||
       typeof body !== "object" ||
       !("keys" in body) ||
       !Array.isArray(body.keys)
     ) {
-      throw new Error("Authentication signing-key response is invalid.");
+      throw new AuthenticationProviderUnavailableError(
+        "Authentication signing-key service returned an invalid key set.",
+      );
     }
 
     cachedKeys = body as JsonWebKeySet;
@@ -62,85 +87,86 @@ export function createNeonTokenVerifier(
 
   return {
     async verify(token: string): Promise<AuthPrincipal | null> {
+      const parts = token.split(".");
+      if (parts.length !== 3 || parts.some((part) => part.length === 0)) {
+        return null;
+      }
+
+      let header: JwtHeader;
+      let payload: JwtPayload;
       try {
-        const parts = token.split(".");
-        if (parts.length !== 3 || parts.some((part) => part.length === 0)) {
-          return null;
-        }
-
-        const [encodedHeader, encodedPayload, encodedSignature] = parts;
-        const header = JSON.parse(
-          Buffer.from(encodedHeader!, "base64url").toString("utf8"),
+        header = JSON.parse(
+          Buffer.from(parts[0]!, "base64url").toString("utf8"),
         ) as JwtHeader;
-        const payload = JSON.parse(
-          Buffer.from(encodedPayload!, "base64url").toString("utf8"),
+        payload = JSON.parse(
+          Buffer.from(parts[1]!, "base64url").toString("utf8"),
         ) as JwtPayload;
+      } catch {
+        return null;
+      }
 
-        if (header.alg !== "EdDSA" || !header.kid) return null;
+      if (header.alg !== "EdDSA" || !header.kid) return null;
 
-        let keySet = await loadKeys();
-        let jwk = keySet.keys.find(
+      let keySet = await loadKeys();
+      let jwk = keySet.keys.find(
+        (key) =>
+          key.kid === header.kid &&
+          key.kty === "OKP" &&
+          key.crv === "Ed25519" &&
+          (!key.use || key.use === "sig") &&
+          (!("alg" in key) || key.alg === "EdDSA"),
+      );
+
+      if (!jwk) {
+        keySet = await loadKeys(true);
+        jwk = keySet.keys.find(
           (key) =>
             key.kid === header.kid &&
             key.kty === "OKP" &&
             key.crv === "Ed25519" &&
-            (!key.use || key.use === "sig"),
+            (!key.use || key.use === "sig") &&
+            (!("alg" in key) || key.alg === "EdDSA"),
         );
+      }
+      if (!jwk) return null;
 
-        if (!jwk) {
-          keySet = await loadKeys(true);
-          jwk = keySet.keys.find(
-            (key) =>
-              key.kid === header.kid &&
-              key.kty === "OKP" &&
-              key.crv === "Ed25519" &&
-              (!key.use || key.use === "sig"),
-          );
-        }
-        if (!jwk) return null;
-
-        const publicKey = createPublicKey({
-          key: jwk as never,
-          format: "jwk",
-        });
-        const signedContent = Buffer.from(
-          `${encodedHeader}.${encodedPayload}`,
-          "utf8",
-        );
-        const signature = Buffer.from(encodedSignature!, "base64url");
-        if (!verifySignature(null, signedContent, publicKey, signature)) {
-          return null;
-        }
-
-        const now = Math.floor(Date.now() / 1000);
-        const audienceMatches = Array.isArray(payload.aud)
-          ? payload.aud.includes(issuer)
-          : payload.aud === issuer;
-
-        if (
-          payload.iss !== issuer ||
-          !audienceMatches ||
-          typeof payload.exp !== "number" ||
-          payload.exp <= now ||
-          (typeof payload.nbf === "number" && payload.nbf > now) ||
-          (typeof payload.iat === "number" && payload.iat > now + 60) ||
-          typeof payload.sub !== "string" ||
-          payload.sub.length === 0 ||
-          typeof payload.email !== "string" ||
-          payload.email.length === 0 ||
-          payload.emailVerified !== true
-        ) {
-          return null;
-        }
-
-        return {
-          subject: payload.sub,
-          email: payload.email.trim().toLowerCase(),
-          name: typeof payload.name === "string" ? payload.name.trim() : null,
-        };
+      let signatureValid = false;
+      try {
+        const publicKey = createPublicKey({ key: jwk as never, format: "jwk" });
+        const signedContent = Buffer.from(`${parts[0]}.${parts[1]}`, "utf8");
+        const signature = Buffer.from(parts[2]!, "base64url");
+        signatureValid = verifySignature(null, signedContent, publicKey, signature);
       } catch {
         return null;
       }
+      if (!signatureValid) return null;
+
+      const now = Math.floor(Date.now() / 1000);
+      const audienceMatches = Array.isArray(payload.aud)
+        ? payload.aud.includes(issuer)
+        : payload.aud === issuer;
+
+      if (
+        payload.iss !== issuer ||
+        !audienceMatches ||
+        typeof payload.exp !== "number" ||
+        payload.exp <= now ||
+        (typeof payload.nbf === "number" && payload.nbf > now) ||
+        (typeof payload.iat === "number" && payload.iat > now + 60) ||
+        typeof payload.sub !== "string" ||
+        payload.sub.length === 0 ||
+        typeof payload.email !== "string" ||
+        payload.email.trim().length === 0 ||
+        payload.emailVerified !== true
+      ) {
+        return null;
+      }
+
+      return {
+        subject: payload.sub,
+        email: payload.email.trim().toLowerCase(),
+        name: typeof payload.name === "string" ? payload.name.trim() : null,
+      };
     },
   };
 }
