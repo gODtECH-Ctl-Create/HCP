@@ -85,6 +85,9 @@ const routes: FastifyPluginAsync<Options> = async (app,{database}) => {
              +(SELECT count(*) FROM consultation_requests cr WHERE cr.assigned_professional_user_id=pp.user_id
                AND cr.request_status='accepted' AND NOT EXISTS(SELECT 1 FROM consultation_sessions cs
                  WHERE cs.consultation_request_id=cr.id AND cs.session_status IN('created','waiting','active')))
+             +(SELECT count(*) FROM consultation_offers co JOIN consultation_requests cr ON cr.id=co.request_id
+               WHERE co.professional_user_id=pp.user_id AND co.offer_status='offered'
+                 AND co.expires_at>now() AND cr.request_status='offered')
              < pp.max_concurrent_consultations
          ORDER BY pp.user_id LIMIT 1 FOR UPDATE OF pp SKIP LOCKED`,
         [body.data.consultationMode]);
