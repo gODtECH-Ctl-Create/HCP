@@ -45,19 +45,24 @@ export async function runDispatchCycle(
          FROM consultation_requests cr
          WHERE co.request_id=cr.id
            AND co.offer_status='offered'
-           AND co.expires_at<=now()
            AND cr.request_status='offered'
+           AND (co.expires_at<=now() OR cr.expires_at<=now())
          RETURNING co.request_id
+       ),
+       updated AS (
+         UPDATE consultation_requests cr
+         SET request_status=CASE WHEN cr.expires_at<=now() THEN 'expired' ELSE 'queued' END,
+             assigned_professional_user_id=NULL,
+             updated_at=now()
+         WHERE cr.id IN (SELECT request_id FROM expired)
+           AND cr.request_status='offered'
+         RETURNING cr.id, cr.request_status
        )
-       UPDATE consultation_requests cr
-       SET request_status=CASE WHEN cr.expires_at<=now() THEN 'expired' ELSE 'queued' END,
-           assigned_professional_user_id=NULL,
-           updated_at=now()
-       WHERE cr.id IN (SELECT request_id FROM expired)
-         AND cr.request_status='offered'
-       RETURNING cr.id, cr.request_status`,
+       SELECT
+         (SELECT count(*) FROM expired)::int AS expired_offers,
+         (SELECT count(*) FROM updated WHERE request_status='expired')::int AS expired_requests`,
     );
-    expiredOffers = stale.rowCount ?? 0;
+    expiredOffers = Number(stale.rows[0]?.expired_offers ?? 0);
 
     const timedOut = await cleanup.query(
       `UPDATE consultation_requests
@@ -69,7 +74,7 @@ export async function runDispatchCycle(
          AND expires_at<=now()
        RETURNING id`,
     );
-    expiredRequests = timedOut.rowCount ?? 0;
+    expiredRequests = Number(stale.rows[0]?.expired_requests ?? 0) + (timedOut.rowCount ?? 0);
     await cleanup.query("COMMIT");
   } catch (error) {
     await cleanup.query("ROLLBACK");
