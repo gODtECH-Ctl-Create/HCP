@@ -41,9 +41,27 @@ The API derives the patient user ID from the verified identity. A request cannot
 | GET | /v1/professional/profile | Read the authenticated user's own professional profile and submitted credential metadata |
 | PATCH | /v1/professional/profile | Update biography and consultation modes |
 
-A new professional application is always created with pending_verification status. Public API requests cannot set a verified status, assign reviewer identity, or enable immediate consultation acceptance. Credential evidence upload and administrator review are not implemented yet.
+A new professional application is always created with pending_verification status. Public API requests cannot set a verified status, assign reviewer identity, or enable immediate consultation acceptance. Credential review is restricted to users with a trusted professional_verifier or platform_admin role. A credential cannot be approved until secure evidence has been uploaded and linked.
 
-## 5. Planned patient operations
+## 5. Implemented doctor management routes
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | /v1/professional/availability | Read the authenticated doctor's active weekly schedule and future exceptions |
+| PUT | /v1/professional/availability | Replace the doctor's active recurring weekly schedule transactionally |
+| POST | /v1/professional/availability/exceptions | Add leave, break, unavailable, or extra-availability window |
+| DELETE | /v1/professional/availability/exceptions/{exceptionId} | Delete an exception belonging to the authenticated doctor |
+| PATCH | /v1/professional/accepting-status | Enable or disable immediate request acceptance; enabling requires verification, current availability, and remaining capacity |
+| GET | /v1/admin/professionals/pending-verification | List pending general-doctor credentials for authorized reviewers |
+| PATCH | /v1/admin/professionals/{professionalUserId}/credentials/{credentialId}/review | Approve or reject a pending credential with a required review note |
+
+Weekly schedule replacement deactivates previous rules rather than deleting history. Windows cannot overlap for the same weekday and effective dates. Each schedule uses one valid IANA timezone. Overnight shifts must be split across weekdays because a single rule cannot cross midnight.
+
+Immediate accepting status is only a doctor's preference flag. The Consult Now matching service must re-check verification, schedule, exceptions, active load, and capacity at offer time. Enabling the flag does not reserve capacity or guarantee a request.
+
+Reviewer roles live in `admin_user_roles` and are never granted through public API routes. No reviewer is pre-seeded. Initial role grants must be performed through a trusted operational process. Verification is deliberately blocked with `CREDENTIAL_EVIDENCE_REQUIRED` until secure credential evidence storage is implemented and linked.
+
+## 6. Planned patient operations
 
 | Operation | Purpose |
 | --- | --- |
@@ -58,7 +76,7 @@ A new professional application is always created with pending_verification statu
 | GET /v1/patient/records | List records shared with patient |
 | GET /v1/patient/documents/{id} | Obtain authorized document access |
 
-## 6. Planned professional operations
+## 7. Planned professional operations
 
 | Operation | Purpose |
 | --- | --- |
@@ -78,7 +96,7 @@ A new professional application is always created with pending_verification statu
 | POST /v1/encounters/{id}/prescriptions | Create prescription |
 | POST /v1/encounters/{id}/test-requests | Create test request |
 
-## 7. Critical server operations
+## 8. Critical server operations
 
 **Immediate request submission:** validate patient, intake, mode, and safety screening. Create request and start matching. Matching rules are never client authority.
 
@@ -90,18 +108,18 @@ A new professional application is always created with pending_verification statu
 
 **Encounter finalization:** check responsible professional and permissions, validate required fields, record who finalized and when, and prevent silent mutation after finalization. Corrections use an auditable amendment workflow.
 
-## 8. Error conventions
+## 9. Error conventions
 
 Use stable codes such as UNAUTHENTICATED, ACCOUNT_LINK_REQUIRED, FORBIDDEN, VALIDATION_FAILED, SLOT_UNAVAILABLE, REQUEST_ALREADY_ASSIGNED, REQUEST_EXPIRED, PROFESSIONAL_UNAVAILABLE, CONSULTATION_NOT_ACCESSIBLE, ENCOUNTER_ALREADY_FINALIZED, and RATE_LIMITED.
 
 Messages must not reveal whether another patient's private record exists.
 
-## 9. Audit events
+## 10. Audit events
 
-The API persists metadata-only audit events for account creation, patient profile creation and updates, doctor application submission, and professional profile updates. Audit writes are part of the corresponding database transaction. Event metadata records changed field names or workflow state only; it must never contain symptoms, clinical notes, passwords, tokens, or raw credential evidence.
+The API persists metadata-only audit events for account creation, patient profile creation and updates, doctor application submission, professional profile updates, weekly availability replacement, availability exception creation/deletion, immediate accepting-status changes, and professional credential review decisions. Audit writes are part of the corresponding database transaction. Event metadata records changed field names or workflow state only; it must never contain symptoms, clinical notes, passwords, tokens, or raw credential evidence.
 
 The audit_events table is created by the initial schema migration. Audit coverage for authentication recovery, administrator verification, appointments, consultations, and clinical record access must be added with those workflows.
 
-## 10. Realtime events
+## 11. Realtime events
 
 Realtime events may notify clients about request status, appointment changes, consultation presence, and new messages. Treat events as hints to refresh authoritative data. Re-check access on subscriptions and data retrieval.

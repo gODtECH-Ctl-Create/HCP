@@ -11,6 +11,7 @@ import { AuthenticationProviderUnavailableError } from "./auth/neon-token-verifi
 import { IdentityResolutionError } from "./services/identity-service.js";
 import healthRoutes from "./routes/health.js";
 import profileRoutes from "./routes/profiles.js";
+import professionalManagementRoutes from "./routes/professional-management.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -113,6 +114,7 @@ export async function buildApp({
 
   if (profileDatabase) {
     await app.register(profileRoutes, { database: profileDatabase });
+    await app.register(professionalManagementRoutes, { database: profileDatabase });
   }
 
   app.setNotFoundHandler((_request, reply) => {

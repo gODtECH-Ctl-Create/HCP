@@ -1,6 +1,6 @@
 # Database Model
 
-This is an initial relational model, not an applied database migration. Exact types, constraints, indexes, and policies must be defined in reviewed SQL migrations.
+The relational model below reflects the current schema and the incremental migrations in backend/api/migrations. The Neon development branch is the only environment receiving schema changes during this phase; production remains untouched.
 
 ## 1. Identity and profiles
 
@@ -10,13 +10,15 @@ This is an initial relational model, not an applied database migration. Exact ty
 
 **professional_profiles:** one-to-one extension of a profile. Suggested fields include professional category, specialties, biography, verification status, accepting status, and active status.
 
-**professional_credentials:** licensing body, registration identifier, evidence reference, verification status, reviewer, and verification timestamps. Restrict access to credential details.
+**professional_credentials:** licensing body, registration identifier, private evidence document reference, verification status, reviewer, review timestamp, and review note. Restrict access to credential details.
+
+**admin_user_roles:** trusted reviewer and platform administrator assignments. Active roles are unique per user and role. No public API can grant or revoke these permissions.
 
 ## 2. Availability and matching
 
-**professional_availability_rules:** recurring weekly availability windows, timezone, consultation duration, and effective date range.
+**professional_availability:** recurring weekly availability windows, timezone, consultation duration, effective date range, and active/inactive history. Weekly replacement deactivates old rules instead of deleting them.
 
-**professional_availability_exceptions:** one-off closures, leave, breaks, and additional availability.
+**availability_exceptions:** one-off closures, leave, breaks, unavailable periods, and additional availability. Exception timestamps are stored as timezone-aware instants.
 
 **professional_capacity:** capacity settings or a derived capacity model. Do not trust a manually toggled available flag without checking active assignments.
 
@@ -51,6 +53,7 @@ Protect against overlapping reservations for the same professional using databas
 - **notifications:** recipient, type, payload reference, delivery channel, status, retry count, and timestamps.
 - **consents:** purpose, notice/version, action, timestamp, and withdrawal where applicable.
 - **audit_events:** actor, action, resource type/id, timestamp, request context, and outcome. Avoid duplicating sensitive clinical content in logs.
+- **admin_user_roles:** privileged reviewer roles granted only through a trusted operational process.
 
 ## 6. Relationship overview
 

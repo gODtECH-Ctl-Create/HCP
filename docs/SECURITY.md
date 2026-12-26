@@ -12,8 +12,9 @@ Collect only information needed for stated care and operational purposes. Docume
 
 - Use a trusted identity provider and verified sessions.
 - Derive user identity from the server-validated token.
-- Assign patient, professional, and operator roles through trusted workflows.
-- Verify credentials before enabling clinical capabilities.
+- Assign patient, professional, and operator roles through trusted workflows. Professional reviewer permissions are stored in the restricted admin_user_roles table and are never accepted from client token claims or public profile fields.
+- Do not grant the first reviewer through a public API. Bootstrap reviewer access only through a controlled database-owner operation after independently confirming the person's identity.
+- Verify credentials before enabling clinical capabilities. A credential must have private supporting evidence linked before an administrator can approve it; a registration number alone is not sufficient.
 - Enforce professional scope at service and database layers.
 - Apply least privilege and deny access by default.
 - A hidden button or frontend role check is not authorization.
