@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "Unbranded modular healthcare platform monorepo",
   "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "turbo run dev --parallel",
     "build": "turbo run build",

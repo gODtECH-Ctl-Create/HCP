@@ -1,6 +1,8 @@
-# Pharmacy Portal
+# Pharmacy Web Application
 
 **Status:** future module; not part of the first release.
+
+This will be a browser-based web application for verified pharmacy organizations and authorized staff.
 
 Possible responsibilities include pharmacy onboarding, credential verification, prescription review, stock visibility, fulfilment, order status, and patient communication.
 

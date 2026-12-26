@@ -1,31 +1,10 @@
-# Supabase Backend
+# Supabase (Not Selected)
 
-**Status:** planned backend foundation; no production schema or policies have been applied yet.
+**Status:** Supabase is not the active database or backend provider for HCP.
 
-## Responsibilities
+HCP currently uses Neon PostgreSQL for the relational database and a dedicated Fastify API for server-side operations. This directory is retained as historical planning context only. Do not add migrations, credentials, Edge Functions, or new implementation work here unless the architecture decision is explicitly revisited.
 
-- PostgreSQL schema and migrations.
-- Supabase Auth integration.
-- Row Level Security policies.
-- Storage buckets and object policies.
-- Edge Functions for trusted server-side operations.
-- Local seed data containing synthetic records only.
-
-## Suggested layout
-
-    supabase/
-      config.toml
-      migrations/
-      functions/
-      seed/
-
-Keep schema changes in versioned SQL migrations. Review migrations and RLS policies together. Do not rely on dashboard-only manual changes as the sole source of truth.
-
-## Security rules
-
-- Enable RLS for exposed tables.
-- Start with deny-by-default policies.
-- Use explicit patient, professional, and operator access rules.
-- Keep service-role credentials and third-party secrets in server-side secrets.
-- Issue signed document URLs only after checking caller access.
-- Use synthetic seed data only.
+See:
+- `docs/ARCHITECTURE.md`
+- `docs/decisions/ADR-002-api-runtime.md`
+- `docs/decisions/ADR-003-neon-postgres.md`

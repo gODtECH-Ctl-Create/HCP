@@ -1,12 +1,13 @@
 # Delivery Roadmap
 
-Ship a complete patient-to-doctor care journey before activating additional provider categories or fulfilment workflows.
+Ship a complete browser-based patient-to-doctor care journey before activating additional provider categories or fulfilment workflows. Every current and future user-facing experience is a web application.
 
 ## Phase 0 - Foundation and contracts
 
 - [x] Initialize HCP monorepo documentation.
 - [x] Establish workspace and folder boundaries.
 - [x] Document product scope and architecture.
+- [x] Confirm web-only delivery direction for all first-release user categories.
 - [ ] Confirm final framework versions and deployment targets.
 - [ ] Define development, staging, and production environments.
 - [ ] Agree on review, branching, migration, and release conventions.
@@ -15,16 +16,25 @@ Ship a complete patient-to-doctor care journey before activating additional prov
 
 ## Phase 1 - Identity and profiles
 
-- [ ] Patient registration, sign-in, and profile.
-- [ ] Professional registration and profile.
+- [ ] Patient registration, sign-in, and profile in the patient web app.
+- [ ] Professional registration and profile in the professionals web app.
 - [ ] Credential submission and verification.
 - [ ] Server-enforced roles and permissions.
 - [ ] Audit event foundation.
-- [ ] RLS policies and authorization tests.
+- [ ] Row Level Security (RLS) policies and authorization tests.
 
-**Exit:** test patient and verified test doctor can sign in and access only permitted data.
+**Exit:** test patient and verified test doctor can sign in through a browser and access only permitted data.
 
-## Phase 2 - Availability and scheduling
+## Phase 2 - Web application foundations
+
+- [ ] Build responsive, mobile-first patient web shell.
+- [ ] Build desktop-first professionals web shell with responsive fallback.
+- [ ] Establish shared navigation, session handling, error states, and accessible UI patterns.
+- [ ] Connect both applications to the shared backend API.
+
+**Exit:** patient and doctor can sign in to their separate browser applications and reach role-appropriate dashboards.
+
+## Phase 3 - Availability and scheduling
 
 - [ ] Recurring doctor availability.
 - [ ] Breaks, leave, and availability exceptions.
@@ -37,7 +47,7 @@ Ship a complete patient-to-doctor care journey before activating additional prov
 
 **Exit:** immediate requests reach one eligible doctor, and future slots cannot be double-booked.
 
-## Phase 3 - Consultations
+## Phase 4 - Consultations
 
 - [ ] Consultation room lifecycle.
 - [ ] Video token issuance and room access.
@@ -46,9 +56,9 @@ Ship a complete patient-to-doctor care journey before activating additional prov
 - [ ] Consultation state and presence updates.
 - [ ] Failure, reconnect, cancellation, and timeout handling.
 
-**Exit:** patient and doctor can complete a controlled video or chat session.
+**Exit:** patient and doctor can complete a controlled video or chat session in their web browsers.
 
-## Phase 4 - Clinical documentation
+## Phase 5 - Clinical documentation
 
 - [ ] Clinical encounter drafts.
 - [ ] Structured notes and assessment.
@@ -60,9 +70,9 @@ Ship a complete patient-to-doctor care journey before activating additional prov
 
 **Exit:** doctor finalizes a consultation and patient accesses authorized records.
 
-## Phase 5 - Pilot readiness
+## Phase 6 - Pilot readiness
 
-- [ ] End-to-end tests across both apps.
+- [ ] End-to-end tests across both web apps.
 - [ ] Security and access-control testing.
 - [ ] Clinical workflow review.
 - [ ] Privacy and legal review.
@@ -73,9 +83,11 @@ Ship a complete patient-to-doctor care journey before activating additional prov
 
 ## Later phases
 
-- Nursing and home-care workflows.
-- Therapist and other professional experiences.
-- Pharmacy portal and prescription fulfilment.
-- Laboratory portal and test fulfilment.
-- Hospital portal and integrations.
+- Nursing and home-care web experience.
+- Therapist and other professional web experiences.
+- Pharmacy web portal and prescription fulfilment.
+- Laboratory web portal and test fulfilment.
+- Hospital web portal and integrations.
 - Payments, insurance, and advanced operations as separately scoped products.
+
+Native mobile applications are not on the current delivery roadmap. They can be reconsidered after the web platform is validated and there is a clear product case.
