@@ -77,7 +77,7 @@ export async function buildApp({
     }
 
     const authorization = request.headers.authorization;
-    const match = authorization?.match(/^Bearer\\s+(.+)$/i);
+    const match = authorization?.match(/^Bearer\s+(.+)$/i);
     if (!match?.[1]) {
       return reply.code(401).send({
         error: { code: "UNAUTHENTICATED", message: "A valid sign-in is required." },
