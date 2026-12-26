@@ -1,6 +1,6 @@
 # Database Model
 
-The relational model below reflects the current schema and the incremental migrations in backend/api/migrations. The Neon development branch is the only environment receiving schema changes during this phase; production remains untouched.
+The relational model below reflects the current schema and the incremental migrations in backend/api/migrations. The Neon development branch is the only environment receiving schema changes during this phase; production remains untouched. Migration 0004 adds consultation lifecycle timestamps and queue indexes.
 
 ## 1. Identity and profiles
 
