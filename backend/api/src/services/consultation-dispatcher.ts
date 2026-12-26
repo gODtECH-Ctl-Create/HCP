@@ -157,6 +157,13 @@ export async function runDispatchCycle(
                   WHERE cs.consultation_request_id=cr.id
                     AND cs.session_status IN('created','waiting','active')
                 ))
+             +
+             (SELECT count(*) FROM consultation_offers co
+              JOIN consultation_requests cr ON cr.id=co.request_id
+              WHERE co.professional_user_id=pp.user_id
+                AND co.offer_status='offered'
+                AND co.expires_at>now()
+                AND cr.request_status='offered')
            ) < pp.max_concurrent_consultations
          ORDER BY
            (SELECT count(*) FROM consultation_sessions cs
