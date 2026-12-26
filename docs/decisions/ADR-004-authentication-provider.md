@@ -1,38 +1,62 @@
-# ADR-004: Authentication provider selection remains open
+# ADR-004: Use Neon Managed Better Auth for the first web release
 
-- **Status:** Deferred pending web-first proof of compatibility and future native-app requirements
-- **Date:** 2026-12-25
+- **Status:** Accepted for development; production configuration remains pending
+- **Date:** 2026-12-26
 
 ## Context
 
-HCP's first release consists of two separate browser-based applications: a responsive patient web application and a medical professionals web portal. A native Android and iOS patient application is a later phase.
+HCP's first release consists of two separate browser-based applications: a responsive patient web application and a desktop-first medical professionals web portal. Both use the same Fastify API and Neon PostgreSQL database.
 
-HCP needs one identity system for both current web applications and a future native client. It must support secure browser sessions, server-verified authentication to the Fastify API, account recovery and verification, identity mapping to internal HCP accounts, and a viable future native session flow.
-
-The connected Neon project supports Neon Managed Better Auth in its configured region. Self-hosted Better Auth is another candidate because it gives HCP direct control over server plugins and session integration.
+HCP needs one identity provider, verified email sign-in, account recovery, secure browser sessions, and a server-verifiable identity for Fastify. Internal patient and professional permissions must remain in HCP application data and must not be inferred from user-editable client claims.
 
 ## Decision
 
-Do not provision an authentication provider until a short proof of compatibility demonstrates:
+Use Neon Managed Better Auth for the first web release.
 
-1. Patient and professional sign-up/sign-in in separate web applications.
-2. Secure session handling across browser refresh and multiple tabs.
-3. Sign-out, session revocation, account recovery, and verification.
-4. Secure authentication from both applications to the Fastify API.
-5. Internal identity mapping to user_accounts.
-6. Clear patient onboarding policy: email/password, phone one-time password (OTP), or both.
-7. A documented path for a future Expo/React Native app to authenticate without weakening API authorization.
+The development branch has been provisioned with Managed Better Auth. Email/password sign-in is enabled and email verification by one-time code is required before a user can sign in. Password reset revokes existing sessions.
 
-Keep the API identity boundary provider-neutral. Do not create a mock login, accept client-supplied user IDs as identity, or expose clinical operations before server-side identity verification and authorization are complete.
+The Fastify API accepts short-lived bearer JSON Web Tokens (JWTs) from Managed Better Auth and verifies their EdDSA signatures using the branch's JSON Web Key Set (JWKS). It validates issuer, audience, expiry, and verified email. It does not trust a role claim from the identity token.
 
-## Options to evaluate
+HCP maps the provider subject to an internal user_accounts row through user_identities. A first-time identity is not automatically linked to an existing HCP account by matching email; account linking requires a separate trusted recovery process.
 
-1. **Neon Managed Better Auth:** evaluate first for the current web-first release. Verify session validation from Fastify, multi-app cookie/domain strategy, account recovery, phone onboarding needs, and migration path to native clients.
-2. **Self-hosted Better Auth on the Fastify backend:** gives HCP more control over plugins, session policy, and future Expo integration, but HCP owns more authentication operations and maintenance.
-3. **External identity provider:** consider only if it supports both current web apps and future native clients, provides suitable backend token verification, and has acceptable cost and data-processing terms.
+## Account and role model
 
-## Consequences
+- A signed-in identity is not automatically a patient or a doctor.
+- A patient profile is created through patient onboarding.
+- A doctor application creates a professional profile in pending_verification status.
+- Clinical capabilities are unavailable until professional credentials are verified through a trusted review workflow.
+- Patient and professional profiles are separate capabilities and may be associated with the same internal account if product policy permits.
+- Platform administrator access is granted only through a trusted operational process, never through public sign-up or a client-supplied role.
 
-The development database has an identity-mapping table, user_identities, but no auth provider has been provisioned and no auth credentials have been created. This is intentional. A working end-to-end login is a prerequisite for mounting protected patient and professional API routes.
+## Current development configuration
 
-The first release does not need native application infrastructure. However, API authorization and identity contracts must remain independent of browser-specific session mechanics.
+- Neon project: HCP.
+- Branch: development only.
+- Auth provider: Managed Better Auth.
+- Email/password: enabled.
+- Email verification: required, one-time code.
+- Password reset: revoke sessions.
+- Local trusted origins: http://localhost:3000 and http://localhost:3001.
+- Shared Neon email sender is for development and pre-production testing only.
+- No production branch or production auth configuration has been changed.
+
+The Fastify API reads NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from server-side environment variables. Do not expose server secrets or database credentials to browser code.
+
+## Phone number policy
+
+For the initial authentication implementation, email/password is the sign-in method and phone is an optional contact field on the HCP profile. Managed Better Auth's phone-number plugin does not provide phone-first new-user registration in the current supported flow. Do not present phone sign-in as implemented. Revisit this requirement if HCP decides that phone-first onboarding is mandatory; it may change the identity-provider decision and require an SMS delivery integration.
+
+## Cross-application sessions
+
+Each web application will use its own same-origin authentication handler and browser session cookie. When calling the Fastify API, each application obtains a short-lived Managed Better Auth JWT and sends it as a bearer token. This avoids depending on shared cookies across unrelated app and API domains.
+
+Production domains must be added to the branch's trusted-origin allow-list and tested with the actual deployment topology before release.
+
+## Consequences and limitations
+
+- Neon manages the auth service and auth schema upgrades.
+- Auth state branches with the Neon database.
+- HCP still owns internal account mapping, role authorization, credential verification, and resource-level access checks.
+- Managed Better Auth does not expose every self-hosted Better Auth plugin or hook. Reconsider self-hosting only if a required feature cannot be supported by Managed Auth.
+- Production requires a custom SMTP provider, branded verification email, domain configuration, and end-to-end delivery tests.
+- Future native applications are not part of this release. Their authentication compatibility must be evaluated before native development begins.
