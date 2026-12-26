@@ -44,6 +44,24 @@ function makeDatabase() {
           rowCount: 1,
         };
       }
+      if (sql.includes("FROM professional_profiles") && sql.includes("WHERE user_id = $1")) {
+        const userId = String(values[0]);
+        observedProfileReads.push(userId);
+        return {
+          rows: [{
+            user_id: userId,
+            professional_type: "general_doctor",
+            registration_body: "Medical Council",
+            registration_number: userId.endsWith("1") ? "DOC-A" : "DOC-B",
+            practice_status: "pending_verification",
+            bio: null,
+            consultation_modes: ["chat"],
+            accepting_immediate_requests: false,
+            max_concurrent_consultations: 1,
+          }],
+          rowCount: 1,
+        };
+      }
       return { rows: [], rowCount: 0 };
     },
     connect: async () => ({
@@ -131,6 +149,47 @@ test("patient profile updates reject client-supplied ownership fields", async ()
     });
     assert.equal(response.statusCode, 400);
     assert.equal(response.json().error.code, "VALIDATION_FAILED");
+  } finally {
+    await app.close();
+  }
+});
+
+
+test("each authenticated identity reads only its own professional profile", async () => {
+  const { database, observedProfileReads } = makeDatabase();
+  const app = await buildApp({
+    env,
+    database,
+    profileDatabase: database,
+    tokenVerifier: {
+      verify: async (token) => {
+        if (token === "token-a") return { subject: "identity-a", email: "a@example.test", name: "Doctor A" };
+        if (token === "token-b") return { subject: "identity-b", email: "b@example.test", name: "Doctor B" };
+        return null;
+      },
+    },
+  });
+
+  try {
+    const a = await app.inject({
+      method: "GET",
+      url: "/v1/professional/profile",
+      headers: { authorization: "Bearer token-a" },
+    });
+    const b = await app.inject({
+      method: "GET",
+      url: "/v1/professional/profile",
+      headers: { authorization: "Bearer token-b" },
+    });
+
+    assert.equal(a.statusCode, 200);
+    assert.equal(a.json().profile.registration_number, "DOC-A");
+    assert.equal(b.statusCode, 200);
+    assert.equal(b.json().profile.registration_number, "DOC-B");
+    assert.deepEqual(observedProfileReads, [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000002",
+    ]);
   } finally {
     await app.close();
   }
