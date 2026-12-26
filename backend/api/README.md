@@ -91,7 +91,69 @@ Matching routes requests; it is not diagnosis, clinical triage, or emergency dis
 
 Migration files are immutable once recorded in `hcp_schema_migrations`. Apply migrations to Neon development first, verify the result, and obtain separate approval before applying them to production. PR merges do not automatically migrate production.
 
-Migration `0005_reliable_consultation_dispatch.sql` adds a partial unique index that prevents more than one active offer per request and an index for queued dispatch work. The worker must not be started against a database until migration 0005 has been applied there.
+Migration `0005_reliable_consultation_dispatch.sql` reconciles request assignments with active offers, adds a partial unique index that prevents more than one active offer per request, and adds an index for queued dispatch work. The worker must not be started against a database until migration 0005 has been applied there.
+
+Before applying migration 0005, confirm that it has not already been recorded:
+
+```sql
+SELECT version
+FROM hcp_schema_migrations
+WHERE version = '0005_reliable_consultation_dispatch';
+```
+
+Review current offer/request inconsistencies before applying it:
+
+```sql
+SELECT
+  cr.id AS request_id,
+  cr.request_status,
+  cr.assigned_professional_user_id,
+  count(co.id) FILTER (WHERE co.offer_status = 'offered') AS active_offer_count,
+  array_agg(co.professional_user_id ORDER BY co.offered_at, co.id)
+    FILTER (WHERE co.offer_status = 'offered') AS active_offer_doctors
+FROM consultation_requests cr
+LEFT JOIN consultation_offers co ON co.request_id = cr.id
+GROUP BY cr.id
+HAVING
+  (cr.request_status = 'offered' AND (
+    count(co.id) FILTER (WHERE co.offer_status = 'offered') <> 1
+    OR cr.assigned_professional_user_id IS DISTINCT FROM
+      (array_agg(co.professional_user_id ORDER BY co.offered_at, co.id)
+        FILTER (WHERE co.offer_status = 'offered'))[1]
+  ))
+  OR (cr.request_status <> 'offered'
+      AND count(co.id) FILTER (WHERE co.offer_status = 'offered') > 0);
+```
+
+After applying migration 0005, both checks below must return zero:
+
+```sql
+SELECT count(*) AS active_offers_on_non_offered_requests
+FROM consultation_offers co
+JOIN consultation_requests cr ON cr.id = co.request_id
+WHERE co.offer_status = 'offered'
+  AND cr.request_status <> 'offered';
+
+SELECT count(*) AS inconsistent_offered_requests
+FROM consultation_requests cr
+WHERE cr.request_status = 'offered'
+  AND (
+    (SELECT count(*)
+     FROM consultation_offers co
+     WHERE co.request_id = cr.id
+       AND co.offer_status = 'offered') <> 1
+    OR cr.assigned_professional_user_id IS DISTINCT FROM (
+      SELECT co.professional_user_id
+      FROM consultation_offers co
+      WHERE co.request_id = cr.id
+        AND co.offer_status = 'offered'
+      ORDER BY co.offered_at, co.id
+      LIMIT 1
+    )
+  );
+```
+
+Only after these checks pass should the dispatcher be started in development. Do not run these migration commands against production without separate release approval.
 
 ## Audit events
 
