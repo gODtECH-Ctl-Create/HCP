@@ -26,6 +26,7 @@ const Booking = z.object({
   displayTimezone: z.string().trim().min(1).max(100),
 }).strict().superRefine((v, c) => {
   if (Date.parse(v.endsAt) <= Date.parse(v.startsAt)) c.addIssue({code:"custom",path:["endsAt"],message:"End must follow start."});
+  if (Date.parse(v.startsAt) <= Date.now()) c.addIssue({code:"custom",path:["startsAt"],message:"Appointments must be booked in the future."});
   try { new Intl.DateTimeFormat("en", {timeZone:v.displayTimezone}); }
   catch { c.addIssue({code:"custom",path:["displayTimezone"],message:"Use an IANA timezone."}); }
 });
@@ -199,6 +200,21 @@ const routes: FastifyPluginAsync<Options> = async (app,{database}) => {
     }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
   });
 
+  app.get("/v1/doctors",async(req,reply)=>{
+    const patient=await accountFor(database,auth(req),"patient");
+    if(!patient) return error(reply,403,"PATIENT_PROFILE_REQUIRED","Complete patient onboarding first.");
+    const q=z.object({consultationMode:z.enum(["video","chat"]).optional(),limit:z.coerce.number().int().min(1).max(50).default(20)}).safeParse(req.query);
+    if(!q.success) return error(reply,400,"VALIDATION_FAILED","Provide valid doctor search filters.");
+    const result=await database.query(
+      `SELECT pp.user_id,ua.display_name,pp.bio,pp.consultation_modes
+       FROM professional_profiles pp JOIN user_accounts ua ON ua.id=pp.user_id
+       WHERE pp.professional_type='general_doctor' AND pp.practice_status='verified'
+         AND ($1::text IS NULL OR $1=ANY(pp.consultation_modes))
+       ORDER BY ua.display_name NULLS LAST LIMIT $2`,
+      [q.data.consultationMode??null,q.data.limit]);
+    return {doctors:result.rows};
+  });
+
   app.get("/v1/doctors/:professionalUserId/slots",async(req,reply)=>{
     const p=z.object({professionalUserId:Id}).safeParse(req.params);
     const q=z.object({fromDate:z.string().date(),toDate:z.string().date(),consultationMode:z.enum(["video","chat"]).default("video")}).safeParse(req.query);
@@ -279,6 +295,17 @@ const routes: FastifyPluginAsync<Options> = async (app,{database}) => {
         return error(reply,409,"SLOT_UNAVAILABLE","That slot was just booked. Choose another time.");
       throw e;
     }finally{c.release();}
+  });
+
+  app.get("/v1/professional/appointments",async(req,reply)=>{
+    const doctor=await accountFor(database,auth(req),"doctor");
+    if(!doctor) return error(reply,403,"PROFESSIONAL_PROFILE_REQUIRED","A general-doctor profile is required.");
+    const result=await database.query(
+      `SELECT a.id,a.patient_user_id,ua.display_name AS patient_name,a.consultation_mode,
+        a.reason_for_visit,a.starts_at,a.ends_at,a.display_timezone,a.appointment_status,a.created_at
+       FROM appointments a JOIN user_accounts ua ON ua.id=a.patient_user_id
+       WHERE a.professional_user_id=$1 ORDER BY a.starts_at ASC LIMIT 100`,[doctor.id]);
+    return {appointments:result.rows};
   });
 
   app.get("/v1/appointments",async(req,reply)=>{
