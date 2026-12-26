@@ -12,6 +12,7 @@ import { IdentityResolutionError } from "./services/identity-service.js";
 import healthRoutes from "./routes/health.js";
 import profileRoutes from "./routes/profiles.js";
 import professionalManagementRoutes from "./routes/professional-management.js";
+import consultationRoutes from "./routes/consultations.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -115,6 +116,7 @@ export async function buildApp({
   if (profileDatabase) {
     await app.register(profileRoutes, { database: profileDatabase });
     await app.register(professionalManagementRoutes, { database: profileDatabase });
+    await app.register(consultationRoutes, { database: profileDatabase });
   }
 
   app.setNotFoundHandler((_request, reply) => {

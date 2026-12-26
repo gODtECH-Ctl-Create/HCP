@@ -1,6 +1,6 @@
 # API and Service Contracts
 
-The first authenticated API increment now resolves Managed Better Auth identities into HCP accounts and supports patient and general-doctor profile onboarding. Consultation and clinical routes remain planned, not implemented.
+The authenticated API resolves Managed Better Auth identities into HCP accounts and supports patient and general-doctor onboarding, doctor management, Consult Now requests, and future appointment booking. Clinical encounter, messaging, and video provider workflows remain planned.
 
 ## 1. General rules
 
@@ -61,7 +61,25 @@ Immediate accepting status is only a doctor's preference flag. The Consult Now m
 
 Reviewer roles live in `admin_user_roles` and are never granted through public API routes. No reviewer is pre-seeded. Initial role grants must be performed through a trusted operational process. Verification is deliberately blocked with `CREDENTIAL_EVIDENCE_REQUIRED` until secure credential evidence storage is implemented and linked.
 
-## 6. Planned patient operations
+
+## 6. Implemented consultation and appointment routes
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| POST | /v1/consultation-requests | Submit a Consult Now intake and create a matching request |
+| GET | /v1/consultation-requests/{requestId} | Read the authenticated patient's request status |
+| GET | /v1/professional/requests | List active offers for the authenticated doctor |
+| POST | /v1/professional/requests/{requestId}/accept | Atomically accept an offer and create a communication session |
+| POST | /v1/professional/requests/{requestId}/decline | Decline an active offer |
+| GET | /v1/doctors | List verified general doctors and supported consultation modes |\n| GET | /v1/doctors/{professionalUserId}/slots | Search advisory future appointment slots |
+| POST | /v1/appointments | Revalidate and reserve a future appointment |
+| GET | /v1/appointments | List the authenticated patient's appointments |\n| GET | /v1/professional/appointments | List appointments belonging to the authenticated doctor |
+
+Consult Now accepts patient-entered intake only. Matching is not diagnosis, clinical triage, or emergency dispatch. The initial implementation offers a request to one eligible verified doctor for a short period; unmatched or declined requests return to the queue. Queue retry and background dispatch are a later increment. The API returns emergency guidance; possible emergencies must be directed to urgent local care.
+
+Offer acceptance rechecks verification, accepting status, schedule, exceptions, and capacity in a transaction. Session creation does not create or finalize a clinical encounter. Slot discovery is advisory; booking revalidates the schedule and relies on database exclusion constraints to prevent overlapping reservations.
+
+## 7. Planned patient operations
 
 | Operation | Purpose |
 | --- | --- |
@@ -76,7 +94,7 @@ Reviewer roles live in `admin_user_roles` and are never granted through public A
 | GET /v1/patient/records | List records shared with patient |
 | GET /v1/patient/documents/{id} | Obtain authorized document access |
 
-## 7. Planned professional operations
+## 8. Planned professional operations
 
 | Operation | Purpose |
 | --- | --- |
@@ -96,7 +114,7 @@ Reviewer roles live in `admin_user_roles` and are never granted through public A
 | POST /v1/encounters/{id}/prescriptions | Create prescription |
 | POST /v1/encounters/{id}/test-requests | Create test request |
 
-## 8. Critical server operations
+## 9. Critical server operations
 
 **Immediate request submission:** validate patient, intake, mode, and safety screening. Create request and start matching. Matching rules are never client authority.
 
@@ -108,18 +126,18 @@ Reviewer roles live in `admin_user_roles` and are never granted through public A
 
 **Encounter finalization:** check responsible professional and permissions, validate required fields, record who finalized and when, and prevent silent mutation after finalization. Corrections use an auditable amendment workflow.
 
-## 9. Error conventions
+## 10. Error conventions
 
 Use stable codes such as UNAUTHENTICATED, ACCOUNT_LINK_REQUIRED, FORBIDDEN, VALIDATION_FAILED, SLOT_UNAVAILABLE, REQUEST_ALREADY_ASSIGNED, REQUEST_EXPIRED, PROFESSIONAL_UNAVAILABLE, CONSULTATION_NOT_ACCESSIBLE, ENCOUNTER_ALREADY_FINALIZED, and RATE_LIMITED.
 
 Messages must not reveal whether another patient's private record exists.
 
-## 10. Audit events
+## 11. Audit events
 
 The API persists metadata-only audit events for account creation, patient profile creation and updates, doctor application submission, professional profile updates, weekly availability replacement, availability exception creation/deletion, immediate accepting-status changes, and professional credential review decisions. Audit writes are part of the corresponding database transaction. Event metadata records changed field names or workflow state only; it must never contain symptoms, clinical notes, passwords, tokens, or raw credential evidence.
 
 The audit_events table is created by the initial schema migration. Audit coverage for authentication recovery, administrator verification, appointments, consultations, and clinical record access must be added with those workflows.
 
-## 11. Realtime events
+## 12. Realtime events
 
 Realtime events may notify clients about request status, appointment changes, consultation presence, and new messages. Treat events as hints to refresh authoritative data. Re-check access on subscriptions and data retrieval.
