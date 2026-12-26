@@ -5,14 +5,30 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import type { AppEnvironment } from "./config/env.js";
 import type { DatabaseHealthPort } from "./database/health-port.js";
+import type { AppDatabase } from "./database/app-database.js";
+import type { AuthPrincipal, TokenVerifier } from "./auth/types.js";
 import healthRoutes from "./routes/health.js";
+import profileRoutes from "./routes/profiles.js";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    authPrincipal: AuthPrincipal | null;
+  }
+}
 
 interface BuildAppOptions {
   env: AppEnvironment;
   database: DatabaseHealthPort;
+  profileDatabase?: AppDatabase;
+  tokenVerifier?: TokenVerifier;
 }
 
-export async function buildApp({ env, database }: BuildAppOptions) {
+export async function buildApp({
+  env,
+  database,
+  profileDatabase,
+  tokenVerifier,
+}: BuildAppOptions) {
   const app = Fastify({
     logger: {
       level: env.LOG_LEVEL,
@@ -30,6 +46,8 @@ export async function buildApp({ env, database }: BuildAppOptions) {
     trustProxy: false,
   });
 
+  app.decorateRequest("authPrincipal", null);
+
   await app.register(helmet);
   await app.register(cors, {
     origin: env.CORS_ALLOWED_ORIGINS.length
@@ -44,7 +62,41 @@ export async function buildApp({ env, database }: BuildAppOptions) {
     timeWindow: env.RATE_LIMIT_WINDOW_MS,
   });
 
+  app.addHook("preHandler", async (request, reply) => {
+    if (!request.url.startsWith("/v1/")) return;
+
+    if (!tokenVerifier) {
+      return reply.code(503).send({
+        error: {
+          code: "AUTHENTICATION_NOT_CONFIGURED",
+          message: "Authentication is not configured for this environment.",
+        },
+      });
+    }
+
+    const authorization = request.headers.authorization;
+    const match = authorization?.match(/^Bearer\s+(.+)$/i);
+    if (!match?.[1]) {
+      return reply.code(401).send({
+        error: { code: "UNAUTHENTICATED", message: "A valid sign-in is required." },
+      });
+    }
+
+    const principal = await tokenVerifier.verify(match[1]);
+    if (!principal) {
+      return reply.code(401).send({
+        error: { code: "UNAUTHENTICATED", message: "The access token is invalid or expired." },
+      });
+    }
+
+    request.authPrincipal = principal;
+  });
+
   await app.register(healthRoutes, { database });
+
+  if (profileDatabase) {
+    await app.register(profileRoutes, { database: profileDatabase });
+  }
 
   app.setNotFoundHandler((_request, reply) => {
     return reply.code(404).send({
