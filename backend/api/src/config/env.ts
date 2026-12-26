@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+const OptionalUrl = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.string().url().optional(),
+);
+
 const EnvironmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   API_HOST: z.string().min(1).default("0.0.0.0"),
@@ -9,6 +14,8 @@ const EnvironmentSchema = z.object({
     (value) => (value === "" ? undefined : value),
     z.string().url().optional(),
   ),
+  NEON_AUTH_BASE_URL: OptionalUrl,
+  NEON_AUTH_JWKS_URL: OptionalUrl,
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(30).default(5),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
@@ -24,6 +31,14 @@ const EnvironmentSchema = z.object({
     ),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(120),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1_000).default(60_000),
+}).superRefine((value, context) => {
+  if (Boolean(value.NEON_AUTH_BASE_URL) !== Boolean(value.NEON_AUTH_JWKS_URL)) {
+    context.addIssue({
+      code: "custom",
+      message: "NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL must be set together.",
+      path: ["NEON_AUTH_BASE_URL"],
+    });
+  }
 });
 
 export type AppEnvironment = z.infer<typeof EnvironmentSchema>;
