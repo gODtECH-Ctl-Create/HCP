@@ -71,7 +71,8 @@ test("rejects a token with an invalid signature", async () => {
   try {
     const verifier = createNeonTokenVerifier(authBaseUrl, jwksUrl);
     const token = makeToken();
-    const invalid = `${token.slice(0, -1)}${token.endsWith("a") ? "b" : "a"}`;
+    const [header, payload] = token.split(".");
+    const invalid = `${header}.${payload}.${Buffer.alloc(64).toString("base64url")}`;
     assert.equal(await verifier.verify(invalid), null);
   } finally {
     globalThis.fetch = originalFetch;
