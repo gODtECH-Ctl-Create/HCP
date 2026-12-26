@@ -1,6 +1,6 @@
 # HCP API
 
-**Status:** Initial backend foundation plus first authentication and account-profile endpoints. Consultation, scheduling, and clinical workflows are not implemented yet.
+**Status:** Backend foundation, authentication/profile APIs, doctor schedule management, and privileged credential-review workflow scaffolding. Consult Now matching, appointment booking, consultation, and clinical workflows are not implemented yet.
 
 ## Runtime
 
@@ -45,8 +45,15 @@ All /v1/* routes fail closed if auth is not configured. A missing or invalid bea
 | POST | /v1/professional/profile | Submit general-doctor application |
 | GET | /v1/professional/profile | Read own professional application |
 | PATCH | /v1/professional/profile | Update own bio and consultation modes |
+| GET | /v1/professional/availability | Read own weekly schedule and future exceptions |
+| PUT | /v1/professional/availability | Replace own weekly schedule |
+| POST | /v1/professional/availability/exceptions | Add own leave, break, unavailable, or extra-availability window |
+| DELETE | /v1/professional/availability/exceptions/:exceptionId | Delete own exception |
+| PATCH | /v1/professional/accepting-status | Toggle immediate acceptance when verified, currently available, and under capacity |
+| GET | /v1/admin/professionals/pending-verification | List pending doctor credentials for authorized reviewers |
+| PATCH | /v1/admin/professionals/:professionalUserId/credentials/:credentialId/review | Review a pending credential
 
-Doctor applications always begin in pending_verification. Public endpoints cannot set verification status or enable immediate consultation acceptance. Credential verification and administrator review routes are not implemented yet.
+Doctor applications always begin in pending_verification. Public endpoints cannot set verification status or enable immediate consultation acceptance. Admin reviewer access is controlled by the trusted admin_user_roles table; there is no public role-grant endpoint. Credential approval returns CREDENTIAL_EVIDENCE_REQUIRED until a private evidence upload is linked. This prevents a reviewer from approving a registration number without supporting evidence.
 
 ## Identity mapping
 
@@ -56,10 +63,19 @@ The first authenticated API request creates an internal HCP account and maps the
 
 Metadata-only audit events are written transactionally for account creation, patient profile creation and updates, doctor application submission, and professional profile updates. Do not place symptoms, clinical notes, passwords, tokens, or raw credential evidence in audit metadata.
 
+## Availability and verification rules
+
+- Weekly schedules are replaced transactionally; previous rules are deactivated, not deleted.
+- Schedule windows cannot overlap for the same weekday and effective date range. Use one IANA timezone per weekly schedule and split overnight shifts across weekdays.
+- Exceptions are scoped to the authenticated doctor and audited.
+- A doctor can only enable immediate acceptance when verified, inside an active availability window or extra-availability exception, not blocked by leave/break/unavailable, and below configured active consultation capacity.
+- The accepting flag is not a reservation. Matching must re-check eligibility and capacity atomically when offers are created.
+- Reviewer roles are granted out-of-band by trusted operations. Never expose role assignment through a public API.
+- Credential verification requires a linked private evidence document. Evidence upload is not implemented in this increment.
+
 ## Still to implement
 
-- Trusted administrator workflow for professional credential review.
-- Doctor availability and exceptions.
+- Secure private credential evidence upload and review attachment retrieval.
 - Consult Now requests and safe doctor matching.
 - Appointment slot search and atomic reservation.
 - Consultation lifecycle, chat, and video.
