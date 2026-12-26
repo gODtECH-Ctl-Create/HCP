@@ -383,20 +383,31 @@ const profileRoutes: FastifyPluginAsync<ProfileRouteOptions> = async (
     const account = await accountFor(database, principalOf(request));
     const data = parsed.data;
     const result = await database.query(
-      `UPDATE professional_profiles
-       SET bio = CASE WHEN $2::boolean THEN $3::text ELSE bio END,
-           consultation_modes = CASE WHEN $4::boolean THEN $5::text[] ELSE consultation_modes END,
-           updated_at = now()
-       WHERE user_id = $1
-       RETURNING user_id, professional_type, registration_body, registration_number,
-                 practice_status, bio, consultation_modes, accepting_immediate_requests,
-                 max_concurrent_consultations, updated_at`,
+      `WITH updated AS (
+         UPDATE professional_profiles
+         SET bio = CASE WHEN $2::boolean THEN $3::text ELSE bio END,
+             consultation_modes = CASE WHEN $4::boolean THEN $5::text[] ELSE consultation_modes END,
+             updated_at = now()
+         WHERE user_id = $1
+         RETURNING user_id, professional_type, registration_body, registration_number,
+                   practice_status, bio, consultation_modes, accepting_immediate_requests,
+                   max_concurrent_consultations, updated_at
+       ),
+       audit AS (
+         INSERT INTO audit_events
+           (actor_user_id, subject_user_id, event_type, resource_type, resource_id, metadata)
+         SELECT $1, $1, 'professional_profile.updated', 'professional_profile', $1, $6::jsonb
+         FROM updated
+         RETURNING id
+       )
+       SELECT * FROM updated`,
       [
         account.id,
         data.bio !== undefined,
         data.bio ?? null,
         data.consultationModes !== undefined,
         data.consultationModes ?? null,
+        JSON.stringify({ fieldsUpdated: Object.keys(data).sort().join(",") }),
       ],
     );
     if (!result.rows[0]) {
