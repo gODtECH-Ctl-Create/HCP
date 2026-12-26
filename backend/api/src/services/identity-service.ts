@@ -1,5 +1,6 @@
 import type { AppDatabase } from "../database/app-database.js";
 import type { AuthPrincipal } from "../auth/types.js";
+import { recordAuditEvent } from "./audit-service.js";
 
 const IDENTITY_PROVIDER = "neon_managed_better_auth";
 
@@ -83,6 +84,14 @@ export async function resolveHcpAccount(
          VALUES ($1, $2, $3, now())`,
         [accountId, IDENTITY_PROVIDER, principal.subject],
       );
+      await recordAuditEvent(client, {
+        actorUserId: accountId,
+        subjectUserId: accountId,
+        eventType: "account.created",
+        resourceType: "user_account",
+        resourceId: accountId,
+        metadata: { identityProvider: IDENTITY_PROVIDER },
+      });
     } else {
       const updated = await client.query<HcpAccount>(
         `UPDATE user_accounts
