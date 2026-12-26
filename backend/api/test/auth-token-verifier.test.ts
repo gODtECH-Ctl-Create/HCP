@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import test from "node:test";
-import { createNeonTokenVerifier } from "../src/auth/neon-token-verifier.js";
+import {
+  AuthenticationProviderUnavailableError,
+  createNeonTokenVerifier,
+} from "../src/auth/neon-token-verifier.js";
 
 const authBaseUrl = "https://auth.example.test/neondb/auth";
 const issuer = "https://auth.example.test";
@@ -86,6 +89,21 @@ test("rejects expired tokens and tokens without verified email", async () => {
     assert.equal(
       await verifier.verify(makeToken({ emailVerified: false })),
       null,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("distinguishes a signing-key service outage from an invalid token", async () => {
+  globalThis.fetch = async () => {
+    throw new Error("network unavailable");
+  };
+  try {
+    const verifier = createNeonTokenVerifier(authBaseUrl, jwksUrl);
+    await assert.rejects(
+      verifier.verify(makeToken()),
+      AuthenticationProviderUnavailableError,
     );
   } finally {
     globalThis.fetch = originalFetch;
