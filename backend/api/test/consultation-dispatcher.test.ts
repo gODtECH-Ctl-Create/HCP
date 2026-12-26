@@ -59,6 +59,7 @@ test("dispatcher offers a queued request to an eligible doctor", async () => {
   assert.equal(fake.wasOfferInserted(), true);
   assert.ok(fake.calls.some(({ sql }) => sql.includes("INSERT INTO audit_events")));
   assert.ok(fake.calls.some(({ sql }) => sql.includes("FOR UPDATE OF pp SKIP LOCKED")));
+  assert.ok(fake.calls.some(({ sql }) => sql.includes("consultation_offers co")));
 });
 
 test("dispatcher leaves a request queued when no eligible doctor is available", async () => {
