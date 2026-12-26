@@ -30,7 +30,7 @@ The API accepts an Authorization: Bearer header containing a short-lived Managed
 
 The verifier checks the EdDSA signature against the configured JWKS, issuer, audience, expiry, and verified email claim. The API never trusts client-supplied user IDs or user role claims.
 
-All /v1/* routes fail closed if auth is not configured. A missing or invalid bearer token receives HTTP 401. A missing auth configuration receives HTTP 503.
+All /v1/* routes fail closed if auth is not configured. A missing or invalid bearer token receives HTTP 401. A missing auth configuration or unavailable signing-key service receives HTTP 503. This keeps an authentication-provider outage distinct from an invalid user token.
 
 ## Implemented routes
 
