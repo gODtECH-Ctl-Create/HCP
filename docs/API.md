@@ -71,9 +71,11 @@ Reviewer roles live in `admin_user_roles` and are never granted through public A
 | GET | /v1/professional/requests | List active offers for the authenticated doctor |
 | POST | /v1/professional/requests/{requestId}/accept | Atomically accept an offer and create a communication session |
 | POST | /v1/professional/requests/{requestId}/decline | Decline an active offer |
-| GET | /v1/doctors | List verified general doctors and supported consultation modes |\n| GET | /v1/doctors/{professionalUserId}/slots | Search advisory future appointment slots |
+| GET | /v1/doctors | List verified general doctors and supported consultation modes |
+| GET | /v1/doctors/{professionalUserId}/slots | Search advisory future appointment slots |
 | POST | /v1/appointments | Revalidate and reserve a future appointment |
-| GET | /v1/appointments | List the authenticated patient's appointments |\n| GET | /v1/professional/appointments | List appointments belonging to the authenticated doctor |
+| GET | /v1/appointments | List the authenticated patient's appointments |
+| GET | /v1/professional/appointments | List appointments belonging to the authenticated doctor |
 
 Consult Now accepts patient-entered intake only. Matching is not diagnosis, clinical triage, or emergency dispatch. The API makes an initial offer to one eligible verified doctor. A separate dispatcher expires stale offers, returns requests to the queue, and offers each request to the next eligible doctor who has not already received it. Requests expire at their overall matching deadline. If no eligible doctor is available, the request remains queued until a doctor becomes eligible or the deadline is reached. The dispatcher uses row locks with SKIP LOCKED so multiple worker instances can share the queue safely. The API returns emergency guidance; possible emergencies must be directed to urgent local care.
 
