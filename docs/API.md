@@ -96,6 +96,12 @@ Use stable codes such as UNAUTHENTICATED, ACCOUNT_LINK_REQUIRED, FORBIDDEN, VALI
 
 Messages must not reveal whether another patient's private record exists.
 
-## 9. Realtime events
+## 9. Audit events
+
+The API persists metadata-only audit events for account creation, patient profile creation and updates, doctor application submission, and professional profile updates. Audit writes are part of the corresponding database transaction. Event metadata records changed field names or workflow state only; it must never contain symptoms, clinical notes, passwords, tokens, or raw credential evidence.
+
+The audit_events table is created by the initial schema migration. Audit coverage for authentication recovery, administrator verification, appointments, consultations, and clinical record access must be added with those workflows.
+
+## 10. Realtime events
 
 Realtime events may notify clients about request status, appointment changes, consultation presence, and new messages. Treat events as hints to refresh authoritative data. Re-check access on subscriptions and data retrieval.
