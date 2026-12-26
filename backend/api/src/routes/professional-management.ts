@@ -345,12 +345,7 @@ const professionalManagementRoutes: FastifyPluginAsync<ProfessionalManagementOpt
   });
 
   app.get("/v1/admin/professionals/pending-verification", async (request, reply) => {
-    let reviewer;
-    try {
-      reviewer = await requireReviewer(database, principalOf(request));
-    } catch {
-      return sendError(reply, 403, "FORBIDDEN", "An authorized professional reviewer role is required.");
-    }
+    const reviewer = await requireReviewer(database, principalOf(request));
     if (!reviewer) return sendError(reply, 403, "FORBIDDEN", "An authorized professional reviewer role is required.");
     const pending = await database.query(
       `SELECT pp.user_id, ua.display_name, pp.registration_body, pp.registration_number,
@@ -373,12 +368,7 @@ const professionalManagementRoutes: FastifyPluginAsync<ProfessionalManagementOpt
     const parsed = ReviewSchema.safeParse(request.body ?? {});
     if (!params.success || !parsed.success) return sendError(reply, 400, "VALIDATION_FAILED", "Provide valid review identifiers, a decision, and a review note.");
 
-    let reviewer;
-    try {
-      reviewer = await requireReviewer(database, principalOf(request));
-    } catch {
-      return sendError(reply, 403, "FORBIDDEN", "An authorized professional reviewer role is required.");
-    }
+    const reviewer = await requireReviewer(database, principalOf(request));
     if (!reviewer) return sendError(reply, 403, "FORBIDDEN", "An authorized professional reviewer role is required.");
 
     const client = await database.connect();
@@ -404,7 +394,11 @@ const professionalManagementRoutes: FastifyPluginAsync<ProfessionalManagementOpt
           await client.query("ROLLBACK");
           return sendError(reply, 409, "CREDENTIAL_EVIDENCE_REQUIRED", "Credential evidence must be securely uploaded and linked before verification.");
         }
-        if (current.expires_on && current.expires_on < new Date().toISOString().slice(0, 10)) {
+        const expiry = await client.query<{ expired: boolean }>(
+          "SELECT $1::date < CURRENT_DATE AS expired",
+          [current.expires_on],
+        );
+        if (expiry.rows[0]?.expired) {
           await client.query("ROLLBACK");
           return sendError(reply, 409, "CREDENTIAL_EXPIRED", "An expired credential cannot be verified.");
         }
