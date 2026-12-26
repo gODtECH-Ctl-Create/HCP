@@ -7,6 +7,8 @@ import type { AppEnvironment } from "./config/env.js";
 import type { DatabaseHealthPort } from "./database/health-port.js";
 import type { AppDatabase } from "./database/app-database.js";
 import type { AuthPrincipal, TokenVerifier } from "./auth/types.js";
+import { AuthenticationProviderUnavailableError } from "./auth/neon-token-verifier.js";
+import { IdentityResolutionError } from "./services/identity-service.js";
 import healthRoutes from "./routes/health.js";
 import profileRoutes from "./routes/profiles.js";
 
@@ -75,14 +77,29 @@ export async function buildApp({
     }
 
     const authorization = request.headers.authorization;
-    const match = authorization?.match(/^Bearer\s+(.+)$/i);
+    const match = authorization?.match(/^Bearer\\s+(.+)$/i);
     if (!match?.[1]) {
       return reply.code(401).send({
         error: { code: "UNAUTHENTICATED", message: "A valid sign-in is required." },
       });
     }
 
-    const principal = await tokenVerifier.verify(match[1]);
+    let principal: AuthPrincipal | null;
+    try {
+      principal = await tokenVerifier.verify(match[1]);
+    } catch (error) {
+      if (error instanceof AuthenticationProviderUnavailableError) {
+        request.log.warn({ err: error }, "Authentication provider is unavailable");
+        return reply.code(503).send({
+          error: {
+            code: "AUTHENTICATION_PROVIDER_UNAVAILABLE",
+            message: "Sign-in verification is temporarily unavailable. Please try again shortly.",
+          },
+        });
+      }
+      throw error;
+    }
+
     if (!principal) {
       return reply.code(401).send({
         error: { code: "UNAUTHENTICATED", message: "The access token is invalid or expired." },
@@ -105,6 +122,12 @@ export async function buildApp({
   });
 
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof IdentityResolutionError) {
+      return reply.code(error.statusCode).send({
+        error: { code: error.code, message: error.message },
+      });
+    }
+
     const statusCode =
       error instanceof Error &&
       "statusCode" in error &&
