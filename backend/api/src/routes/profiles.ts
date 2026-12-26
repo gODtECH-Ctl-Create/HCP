@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AuthPrincipal } from "../auth/types.js";
 import type { AppDatabase } from "../database/app-database.js";
+import { recordAuditEvent } from "../services/audit-service.js";
 import {
   IdentityResolutionError,
   resolveHcpAccount,
@@ -172,6 +173,14 @@ const profileRoutes: FastifyPluginAsync<ProfileRouteOptions> = async (
           JSON.stringify(data.emergencyContact ?? {}),
         ],
       );
+      await recordAuditEvent(client, {
+        actorUserId: account.id,
+        subjectUserId: account.id,
+        eventType: "patient_profile.created",
+        resourceType: "patient_profile",
+        resourceId: account.id,
+        metadata: { fieldsProvided: Object.keys(data).sort().join(",") },
+      });
       await client.query("COMMIT");
       return reply.code(201).send({ status: "created", userId: account.id });
     } catch (error) {
@@ -253,6 +262,14 @@ const profileRoutes: FastifyPluginAsync<ProfileRouteOptions> = async (
           data.emergencyContact ? JSON.stringify(data.emergencyContact) : null,
         ],
       );
+      await recordAuditEvent(client, {
+        actorUserId: account.id,
+        subjectUserId: account.id,
+        eventType: "patient_profile.updated",
+        resourceType: "patient_profile",
+        resourceId: account.id,
+        metadata: { fieldsUpdated: Object.keys(data).sort().join(",") },
+      });
       await client.query("COMMIT");
       return { status: "updated" };
     } catch (error) {
@@ -304,6 +321,17 @@ const profileRoutes: FastifyPluginAsync<ProfileRouteOptions> = async (
         [account.id, data.registrationBody, data.registrationNumber],
       );
 
+      await recordAuditEvent(client, {
+        actorUserId: account.id,
+        subjectUserId: account.id,
+        eventType: "professional_application.submitted",
+        resourceType: "professional_profile",
+        resourceId: account.id,
+        metadata: {
+          professionalType: "general_doctor",
+          practiceStatus: "pending_verification",
+        },
+      });
       await client.query("COMMIT");
       return reply.code(201).send({
         status: "submitted",
