@@ -100,7 +100,7 @@ export function createNeonTokenVerifier(
         if (!jwk) return null;
 
         const publicKey = createPublicKey({
-          key: jwk as JsonWebKey,
+          key: jwk as never,
           format: "jwk",
         });
         const signedContent = Buffer.from(
